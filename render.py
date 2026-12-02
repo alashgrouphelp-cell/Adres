@@ -22,16 +22,16 @@ SRC_FPS = 60000 / 1001
 FONT = "/usr/share/fonts/opentype/inter/InterDisplay-Black.otf"
 FONT_B = "/usr/share/fonts/opentype/inter/Inter-Bold.otf"
 
-STREET = "ЖАНСУГУРОВА"
+STREET = "ЖАНСҮГІРОВ"
 NUMBER = "85/1"
-SCHOOL = "ШКОЛА"
-RAIL = "Ж/Д ВОКЗАЛ"
-ADDRESS = "ул. Жансугурова, 85/1"
+SCHOOL = "МЕКТЕП"
+RAIL = "ВОКЗАЛ"
+ADDRESS = "Жансүгіров көшесі, 85/1"
 INSTAGRAM = "@interiordoors.sklad"
 HEAD = [
     ("INTERIOR DOORS", "yellow", 128),
-    ("СКЛАД |МЕЖКОМНАТНЫХ| ДВЕРЕЙ", "white", 64),
-    ("ГДЕ МЫ НАХОДИМСЯ?", "white", 70),
+    ("БӨЛМЕАРАЛЫҚ |ЕСІКТЕР| ҚОЙМАСЫ", "white", 64),
+    ("ҚАЙДА ОРНАЛАСҚАНБЫЗ?", "white", 70),
 ]
 
 YELLOW = (255, 221, 0)
@@ -42,7 +42,7 @@ SHOTS = [
     # rails near the railway station + school (Илияс Жансугуров school)
     dict(file="DJI_0633.MP4", start=0.5, src_dur=5.4, speed=1.5, overlays=[
         dict(kind="ground", text=RAIL,
-             quad=[(17, 700), (53, 420), (87, 420), (73, 700)], t_in=0.1),
+             quad=[(17, 700), (38, 530), (82, 530), (73, 700)], t_in=0.1),
         dict(kind="pin", text=SCHOOL, pt=(420, 345), size=80, t_in=0.5),
     ]),
     dict(file="DJI_0634.MP4", start=16.0, src_dur=7.0, speed=1.4, overlays=[
@@ -57,15 +57,6 @@ SHOTS = [
     ]),
     dict(file="DJI_0635.MP4", start=0.0, src_dur=2.6, speed=1.0, overlays=[
         dict(kind="pin", text=NUMBER, pt=(280, 340), size=170, t_in=0.15),
-    ]),
-    # quick cut of door clips (free Mixkit stock, horizontal -> vertical crop)
-    # cx = horizontal centre of the 9:16 crop as a fraction of source width
-    dict(stock=[
-        dict(file="doors/16293.mp4", start=0.0, dur=1.4, cx=0.74),
-        dict(file="doors/21812.mp4", start=10.0, dur=1.3, cx=0.72),
-        dict(file="doors/34613.mp4", start=0.5, dur=1.4, cx=0.50),
-        dict(file="doors/35896.mp4", start=17.5, dur=1.3, cx=0.75),
-        dict(file="doors/12118.mp4", start=16.5, dur=1.5, cx=0.78),
     ]),
     dict(file="DJI_0632.MP4", start=0.0, src_dur=4.2, speed=1.0, card_at=0.6, overlays=[
         dict(kind="pin", text=NUMBER, pt=(285, 400), size=130, t_in=0.1),
@@ -137,7 +128,7 @@ def end_card():
     img = Image.fromarray(grad)
     d = ImageDraw.Draw(img)
     # pin icon + address
-    f1 = font(FONT, 78)
+    f1 = font(FONT, 68)
     f2 = font(FONT_B, 60)
     y0 = 1420
     addr_w = f1.getlength(ADDRESS)
