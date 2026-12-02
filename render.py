@@ -6,7 +6,7 @@ with a locally tracked homography (OpenCV LK optical flow + RANSAC), the house
 number floats over the building and scales with the camera, a fixed headline
 sits on top and an address / Instagram card closes the video.
 
-Usage: python3 render.py SRC_DIR OUT.mp4
+Usage: python3 render.py SRC_DIR OUT.mp4 [kz|ru]
 """
 import subprocess
 import sys
@@ -22,16 +22,27 @@ SRC_FPS = 60000 / 1001
 FONT = "/usr/share/fonts/opentype/inter/InterDisplay-Black.otf"
 FONT_B = "/usr/share/fonts/opentype/inter/Inter-Bold.otf"
 
-STREET = "ЖАНСҮГІРОВ"
+# Language: python3 render.py SRC_DIR OUT.mp4 [kz|ru]
+TEXTS = {
+    "kz": dict(street="ЖАНСҮГІРОВ", school="МЕКТЕП", rail="ВОКЗАЛ",
+               address="Жансүгіров көшесі, 85/1",
+               head2="БӨЛМЕАРАЛЫҚ |ЕСІКТЕР| ҚОЙМАСЫ", head3="ҚАЙДА ОРНАЛАСҚАНБЫЗ?"),
+    "ru": dict(street="ЖАНСУГУРОВА", school="ШКОЛА", rail="ВОКЗАЛ",
+               address="ул. Жансугурова, 85/1",
+               head2="СКЛАД |МЕЖКОМНАТНЫХ| ДВЕРЕЙ", head3="ГДЕ МЫ НАХОДИМСЯ?"),
+}
+LANG = sys.argv[3] if len(sys.argv) > 3 else "kz"
+T = TEXTS[LANG]
+STREET = T["street"]
 NUMBER = "85/1"
-SCHOOL = "МЕКТЕП"
-RAIL = "ВОКЗАЛ"
-ADDRESS = "Жансүгіров көшесі, 85/1"
+SCHOOL = T["school"]
+RAIL = T["rail"]
+ADDRESS = T["address"]
 INSTAGRAM = "@interiordoors.sklad"
 HEAD = [
     ("INTERIOR DOORS", "yellow", 128),
-    ("БӨЛМЕАРАЛЫҚ |ЕСІКТЕР| ҚОЙМАСЫ", "white", 64),
-    ("ҚАЙДА ОРНАЛАСҚАНБЫЗ?", "white", 70),
+    (T["head2"], "white", 64),
+    (T["head3"], "white", 70),
 ]
 
 YELLOW = (255, 221, 0)
