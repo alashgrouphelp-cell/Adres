@@ -24,6 +24,8 @@ FONT_B = "/usr/share/fonts/opentype/inter/Inter-Bold.otf"
 
 STREET = "ЖАНСУГУРОВА"
 NUMBER = "85/1"
+SCHOOL = "ШКОЛА"
+RAIL = "Ж/Д ВОКЗАЛ"
 ADDRESS = "ул. Жансугурова, 85/1"
 INSTAGRAM = "@interiordoors.sklad"
 HEAD = [
@@ -37,7 +39,12 @@ BLUE = (24, 134, 255)
 
 # file, start(s), duration of source used(s), speed, overlays
 SHOTS = [
-    dict(file="DJI_0634.MP4", start=3.0, src_dur=7.5, speed=3.0, overlays=[]),
+    # rails near the railway station + school (Илияс Жансугуров school)
+    dict(file="DJI_0633.MP4", start=0.5, src_dur=5.4, speed=1.5, overlays=[
+        dict(kind="ground", text=RAIL,
+             quad=[(17, 700), (53, 420), (87, 420), (73, 700)], t_in=0.1),
+        dict(kind="pin", text=SCHOOL, pt=(420, 345), size=80, t_in=0.5),
+    ]),
     dict(file="DJI_0634.MP4", start=16.0, src_dur=7.0, speed=1.4, overlays=[
         dict(kind="ground", text=STREET,
              quad=[(262, 640), (395, 432), (420, 447), (300, 663)], t_in=0.2),
