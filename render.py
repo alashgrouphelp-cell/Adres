@@ -55,8 +55,20 @@ SHOTS = [
              quad=[(40, 800), (330, 838), (322, 910), (32, 878)], t_in=0.1),
         dict(kind="pin", text=NUMBER, pt=(255, 335), size=150, t_in=0.3),
     ]),
-    dict(file="DJI_0635.MP4", start=0.0, src_dur=5.6, speed=1.0, card_at=2.4, overlays=[
+    dict(file="DJI_0635.MP4", start=0.0, src_dur=2.6, speed=1.0, overlays=[
         dict(kind="pin", text=NUMBER, pt=(280, 340), size=170, t_in=0.15),
+    ]),
+    # quick cut of door clips (free Mixkit stock, horizontal -> vertical crop)
+    # cx = horizontal centre of the 9:16 crop as a fraction of source width
+    dict(stock=[
+        dict(file="doors/16293.mp4", start=0.0, dur=1.4, cx=0.74),
+        dict(file="doors/21812.mp4", start=10.0, dur=1.3, cx=0.72),
+        dict(file="doors/34613.mp4", start=0.5, dur=1.4, cx=0.50),
+        dict(file="doors/35896.mp4", start=17.5, dur=1.3, cx=0.75),
+        dict(file="doors/12118.mp4", start=16.5, dur=1.5, cx=0.78),
+    ]),
+    dict(file="DJI_0632.MP4", start=0.0, src_dur=4.2, speed=1.0, card_at=0.6, overlays=[
+        dict(kind="pin", text=NUMBER, pt=(285, 400), size=130, t_in=0.1),
     ]),
 ]
 
@@ -237,6 +249,62 @@ def frames(path, start, dur):
     p.wait()
 
 
+def ig_tag():
+    f = font(FONT_B, 50)
+    w = int(f.getlength(INSTAGRAM)) + 110
+    img = Image.new("RGBA", (w, 90), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle((0, 0, w - 1, 89), radius=45, fill=(0, 0, 0, 150))
+    x1, y1, sz = 26, 20, 48
+    d.rounded_rectangle((x1, y1, x1 + sz, y1 + sz), radius=14, outline=(255, 255, 255), width=5)
+    d.ellipse((x1 + 12, y1 + 12, x1 + sz - 12, y1 + sz - 12), outline=(255, 255, 255), width=5)
+    d.ellipse((x1 + sz - 14, y1 + 6, x1 + sz - 7, y1 + 13), fill=(255, 255, 255))
+    d.text((x1 + sz + 18, 14), INSTAGRAM, font=f, fill=(255, 255, 255))
+    return np.array(img)
+
+
+def stock_frames(path, start, dur, cx):
+    """Decode a horizontal clip, crop a 9:16 window at cx, resample to FPS."""
+    w, h = map(int, subprocess.run(
+        ["ffprobe", "-v", "error", "-select_streams", "v", "-show_entries", "stream=width,height",
+         "-of", "csv=p=0", path], capture_output=True, text=True).stdout.strip().split(","))
+    cw = int(h * 9 / 16) // 2 * 2
+    x = int(min(max(cx * w - cw / 2, 0), w - cw))
+    cmd = ["ffmpeg", "-v", "error", "-ss", str(start), "-i", path, "-t", str(dur),
+           "-vf", f"fps={FPS},crop={cw}:{h}:{x}:0,scale={W}:{H}:flags=lanczos",
+           "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]
+    p = subprocess.Popen(cmd, stdout=subprocess.PIPE)
+    n = W * H * 3
+    while True:
+        buf = p.stdout.read(n)
+        if len(buf) < n:
+            break
+        yield np.frombuffer(buf, np.uint8).reshape(H, W, 3).copy()
+    p.wait()
+
+
+def render_stock(shot, src_dir, sink, head, tag):
+    total = 0
+    for clip in shot["stock"]:
+        fr = list(stock_frames(f"{src_dir}/{clip['file']}", clip["start"], clip["dur"], clip["cx"]))
+        n = len(fr)
+        for i, img in enumerate(fr):
+            # slow push-in
+            z = 1.0 + 0.08 * i / max(n - 1, 1)
+            zw, zh = int(W / z), int(H / z)
+            x0, y0 = (W - zw) // 2, (H - zh) // 2
+            img = cv2.resize(img[y0:y0 + zh, x0:x0 + zw], (W, H), interpolation=cv2.INTER_LINEAR)
+            # short white flash on each cut
+            if i < 3:
+                k = (3 - i) / 3 * 0.6
+                img = (img * (1 - k) + 255 * k).astype(np.uint8)
+            over(img, head, 0, 0)
+            over(img, tag, (W - tag.shape[1]) // 2, H - 260)
+            sink.write(img.tobytes())
+            total += 1
+    return total
+
+
 def render_shot(shot, src_dir, sink, head, card):
     out_n = int(round(shot["src_dur"] / shot["speed"] * FPS))
     want = [int(round(i * shot["speed"] * SRC_FPS / FPS)) for i in range(out_n)]
@@ -321,7 +389,13 @@ def main():
          "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p",
          "-movflags", "+faststart", out], stdin=subprocess.PIPE)
     total = 0
+    tag = ig_tag()
     for s in SHOTS:
+        if "stock" in s:
+            n = render_stock(s, src_dir, enc.stdin, head, tag)
+            print(f"stock: {n} frames", flush=True)
+            total += n
+            continue
         n = render_shot(s, src_dir, enc.stdin, head, card if s.get("card_at") else None)
         print(f"{s['file']} @{s['start']}: {n} frames", flush=True)
         total += n
