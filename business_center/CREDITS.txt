@@ -4,3 +4,8 @@ Music: "Let's Move" by Michael Ramir C. (Mixkit Stock Music Free License)
 SFX: synthesized in render.py (whooshes, impacts, ticks)
 Font: Inter Display (SIL Open Font License)
 Render: python3 render.py SRC_DIR music.mp3 out.mp4  (then final pass: crf 22, alimiter 0.85)
+
+Russian version (business_center_promo_ru.mp4):
+Music: "Motivating Mornings" by Ahjay Stelino (Mixkit Stock Music Free License)
+- https://assets.mixkit.co/music/33/33.mp3, starts at 8.15s so the drop (12.15s) lands on the "50%" reveal
+Render: python3 render.py SRC_DIR 33.mp3 out.mp4 ru 8.15

@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Vertical promo reel (1080x1920, 22 s) for a business center, Kazakh text.
+"""Vertical promo reel (1080x1920, 22 s) for a business center, Kazakh / Russian text.
 
 Offer: 50% discount, 4 000 ₸ per m².
 Through-line: the "50%" stamp slams in on the music drop, shrinks into a
 corner badge that rides along the tour, then flies into the final price card.
 
-Usage: python3 render.py SRC_DIR MUSIC.mp3 OUT.mp4
+Usage: python3 render.py SRC_DIR MUSIC.mp3 OUT.mp4 [kz|ru] [MUSIC_OFFSET]
+  MUSIC_OFFSET: second of the track that plays at 0:00 (drop should land at 0:04).
   SRC_DIR holds IMG_8713.MOV, IMG_8715..8719.MOV (phone clips from Drive).
 """
 import subprocess
@@ -21,7 +22,18 @@ BOLD = "/usr/share/fonts/opentype/inter/InterDisplay-Bold.otf"
 YEL = (255, 204, 0)
 NAVY = (10, 22, 48)
 WHITE = (255, 255, 255)
-MUSIC_OFFSET = 12.0          # music drop (16.0 s in track) lands at 0:04.0
+LANG = sys.argv[4] if len(sys.argv) > 4 else "kz"
+MUSIC_OFFSET = float(sys.argv[5]) if len(sys.argv) > 5 else 12.0
+
+TEXTS = {
+    "kz": dict(title="БИЗНЕС-ОРТАЛЫҚ", rent="КЕҢСЕЛЕР ЖАЛҒА БЕРІЛЕДІ", disc="ЖЕҢІЛДІК",
+               a1="КЕҢ", a2="ӘРІ ЖАРЫҚ", b1="КЕЗ КЕЛГЕН", b2="БИЗНЕСКЕ",
+               m2="1 м² БАҒАСЫ", withdisc="50% ЖЕҢІЛДІКПЕН", hurry="АСЫҒЫҢЫЗ!"),
+    "ru": dict(title="БИЗНЕС-ЦЕНТР", rent="ОФИСЫ В АРЕНДУ", disc="СКИДКА",
+               a1="ПРОСТОРНО", a2="И СВЕТЛО", b1="ДЛЯ ЛЮБОГО", b2="БИЗНЕСА",
+               m2="ЦЕНА ЗА 1 м²", withdisc="СО СКИДКОЙ 50%", hurry="УСПЕЙТЕ!"),
+}
+T = TEXTS[LANG]
 DUR = 22.0
 
 # file, source start, speed, out start, out end, transition INTO this shot
@@ -253,21 +265,21 @@ def transition(img, t, cut, kind, incoming):
 # ------------------------------------------------------------------ graphics
 class Gfx:
     def __init__(self):
-        self.bc = letters("БИЗНЕС-ОРТАЛЫҚ", 96)
-        self.rent = plate_sprite("КЕҢСЕЛЕР ЖАЛҒА БЕРІЛЕДІ", 62, NAVY, YEL)
+        self.bc = letters(T["title"], 96)
+        self.rent = plate_sprite(T["rent"], 62, NAVY, YEL)
         self.fifty = text_sprite("50%", 360, YEL)
-        self.disc = plate_sprite("ЖЕҢІЛДІК", 96, WHITE, NAVY)
+        self.disc = plate_sprite(T["disc"], 96, WHITE, NAVY)
         self.badge = badge_sprite()
-        self.ken = text_sprite("КЕҢ", 170)
-        self.zharyk = text_sprite("ӘРІ ЖАРЫҚ", 120)
-        self.kez = plate_sprite("КЕЗ КЕЛГЕН", 84, WHITE, NAVY)
-        self.biz = plate_sprite("БИЗНЕСКЕ", 112, NAVY, YEL)
-        self.m2 = plate_sprite("1 м² БАҒАСЫ", 80, WHITE, NAVY)
+        self.ken = text_sprite(T["a1"], 170 if len(T["a1"]) <= 5 else 130)
+        self.zharyk = text_sprite(T["a2"], 120)
+        self.kez = plate_sprite(T["b1"], 84, WHITE, NAVY)
+        self.biz = plate_sprite(T["b2"], 112, NAVY, YEL)
+        self.m2 = plate_sprite(T["m2"], 80, WHITE, NAVY)
         self.m2_big = text_sprite("1 м²", 120)
         self.price = {}
         self.tenge = text_sprite("₸", 200, YEL)
-        self.withdisc = plate_sprite("50% ЖЕҢІЛДІКПЕН", 64, NAVY, YEL)
-        self.hurry = text_sprite("АСЫҒЫҢЫЗ!", 120, WHITE)
+        self.withdisc = plate_sprite(T["withdisc"], 64, NAVY, YEL)
+        self.hurry = text_sprite(T["hurry"], 120, WHITE)
         # grain tiles
         rng = np.random.default_rng(7)
         self.grain = [rng.normal(0, 6, (H // 2, W // 2)).astype(np.float32) for _ in range(6)]
@@ -498,7 +510,7 @@ def make_sfx(path):
         add(whoosh(), t)
     add(impact(1.0), 4.0)
     add(impact(0.9), 16.95)
-    for i in range(14):                    # letters of БИЗНЕС-ОРТАЛЫҚ
+    for i in range(len(T["title"].replace(" ", ""))):   # title letters
         add(tick(0.12, 1800 + 60 * i), 0.4 + i * 0.05)
     for i in range(3):                     # suspense dots
         add(tick(0.3, 1500), 14.5 + i * 0.5)
