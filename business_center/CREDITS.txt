@@ -1,0 +1,6 @@
+Footage: client clips IMG_8713, IMG_8715-8719 (Google Drive folder 1R4jXV8Q0gviI01sgkXVa0HPe57yyIqwE)
+Music: "Let's Move" by Michael Ramir C. (Mixkit Stock Music Free License)
+- https://assets.mixkit.co/music/836/836.mp3, starts at 12.0s so the drop (16.0s) lands on the "50%" reveal
+SFX: synthesized in render.py (whooshes, impacts, ticks)
+Font: Inter Display (SIL Open Font License)
+Render: python3 render.py SRC_DIR music.mp3 out.mp4  (then final pass: crf 22, alimiter 0.85)
