@@ -1,2 +1,3 @@
 Source: IMG_8797.MOV + logo IMG_8806.JPG from the client Google Drive folder.
-No third-party music or stock footage.
+Music (v3): "Motivating Mornings" by Ahjay Stelino (Mixkit Stock Music Free License)
+- https://assets.mixkit.co/music/729/729.mp3, starts at 1.0s, ~15 dB under the voice with ducking
