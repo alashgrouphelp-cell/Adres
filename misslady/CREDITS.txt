@@ -1,0 +1,5 @@
+Source clips: Google Drive folder 1dza_Ry9vnFS_8u5AqWi_Dg9N7GAOCSWw (IMG_8667..8688.MOV)
+Music: "Let's Move" by Michael Ramir C. (Mixkit Stock Music Free License)
+- https://assets.mixkit.co/music/836/836.mp3, drop (~16.2s) lands on the product montage
+
+Render: python3 render.py SRC_DIR 836.mp3 misslady_reel_ru.mp4
