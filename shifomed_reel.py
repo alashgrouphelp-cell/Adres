@@ -5,9 +5,12 @@ Interview IMG_8790 is the base; product clips are cut in as B-roll,
 logo sits top-left, phone pill at the bottom, word-highlighted Kazakh
 subtitles above it, and an end card with logo + phone closes the video.
 
-Usage: python3 shifomed_reel.py SRC_DIR OUT.mp4
+Pauses, a false start and an "ээ" filler are cut out (jump cuts alternate
+a slight punch-in), and an optional music bed sits under the voice.
+
+Usage: python3 shifomed_reel.py SRC_DIR OUT.mp4 [MUSIC.mp3]
 """
-import os, subprocess, sys, tempfile
+import os, re, subprocess, sys, tempfile
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 SRC, OUT = sys.argv[1], sys.argv[2]
@@ -28,22 +31,29 @@ LINES = [
     (19.58, 26.14, "Бұның нағыз әсері: 15 түрлі ауруыңызға айқын көмегі бар."),
     (26.18, 31.26, "Біріншіден, қаныңызды тазартады, вирустарды өлтіріп, несеп арқылы шығарады."),
     (31.70, 34.70, "Гепатиттің қай түрі болса да, вирустарын өлтіреді."),
-    (34.70, 41.42, "Зақымданған жасушалардың бәрін қалпына келтіреді."),
-    (41.44, 49.20, "Қазіргі заманда 90% адамның бауырын май басқан."),
+    (36.60, 41.40, "Бауыр жасушаларының бәрін қалпына келтіреді."),
+    (41.44, 42.50, "Одан бөлек,"),
+    (44.10, 45.20, "бауырды май басқан."),
+    (45.30, 49.20, "Қазіргі заманда 90% адамның бауырын май басқан."),
     (49.30, 50.82, "Соны тазартып береді."),
     (50.92, 56.00, "Цирроз, гепатоз, гепатит, инсульт, инфаркт:"),
     (56.06, 57.90, "соның бәріне пайдасы болады."),
     (58.02, 60.00, "Алып, ішіп көріңіздер!"),
     (60.00, 67.92, "Ұнаса, төмендегі телефон нөміріне хабарласыңыздар!"),
 ]
+# hand-picked cuts (original timeline): false start "повреждённая клетка", "ээ" filler
+MANUAL_CUTS = [(35.12, 36.56), (42.52, 44.06)]
+SPEECH_IN, SPEECH_OUT = 1.10, 68.15
+PAUSE_MAX, PAUSE_KEEP = 0.30, 0.12      # pauses longer than this keep 2x PAUSE_KEEP
+END_DUR = 2.6
+MUSIC = sys.argv[3] if len(sys.argv) > 3 else None
 # B-roll cut-ins: (file, timeline start, source start, duration)
-BROLL = [
+BROLL = [  # (file, ORIGINAL-timeline start, source start, duration)
     ("IMG_8791.MOV", 20.0, 0.0, 2.7),
-    ("IMG_8793.MOV", 27.5, 0.0, 2.6),
-    ("IMG_8792.MOV", 36.0, 0.0, 1.76),
+    ("IMG_8793.MOV", 27.4, 0.0, 2.6),
+    ("IMG_8792.MOV", 32.4, 0.0, 1.76),
     ("IMG_8795.MOV", 50.9, 0.0, 3.6),
 ]
-END_CARD = 67.95
 
 # ------------------------------------------------------------ graphics
 def logo_circle(size):
@@ -118,9 +128,10 @@ def chunks(words, maxc=22):
     if cur: out.append(cur)
     return out
 
-def subtitles_ass():
+def subtitles_ass(remap):
     ev = []
     for st, en, text in LINES:
+        st, en = remap(st), remap(en)
         words = text.split()
         total = sum(len(w) + 1 for w in words)
         t, wt = st, []
@@ -153,34 +164,85 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     open(p, "w", encoding="utf-8").write(head + "\n".join(ev) + "\n")
     return p
 
+# ------------------------------------------------------------ edit list
+def keep_segments(main):
+    log = subprocess.run(["ffmpeg", "-v", "info", "-i", main, "-af", "silencedetect=n=-35dB:d=0.25",
+                          "-f", "null", "-"], capture_output=True, text=True).stderr
+    sil = [(float(a), float(b)) for a, b in re.findall(r"silence_start: ([\d.]+).*?silence_end: ([\d.]+)", log, re.S)]
+    cuts = [(a + PAUSE_KEEP, b - PAUSE_KEEP) for a, b in sil if b - a > PAUSE_MAX]
+    cuts += MANUAL_CUTS
+    cuts.sort()
+    segs, t = [], SPEECH_IN
+    for a, b in cuts:
+        if b <= t: continue
+        if a >= SPEECH_OUT: break
+        if a > t + 0.05: segs.append((t, a))
+        t = max(t, b)
+    if t < SPEECH_OUT: segs.append((t, SPEECH_OUT))
+    return segs
+
+def make_remap(segs):
+    def remap(x):
+        acc = 0.0
+        for a, b in segs:
+            if x < a: return acc
+            if x <= b: return acc + x - a
+            acc += b - a
+        return acc
+    return remap
+
 # ------------------------------------------------------------ render
-ov, ec, ass = overlay_png(), endcard_png(), subtitles_ass()
 main = os.path.join(SRC, "IMG_8790.MOV")
-dur = float(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration",
-                                     "-of", "csv=p=0", main]))
-inputs = ["-i", main]
-for f, t0, s0, d in BROLL:
-    inputs += ["-ss", str(s0), "-t", str(d), "-i", os.path.join(SRC, f)]
-inputs += ["-loop", "1", "-i", ov, "-loop", "1", "-t", str(dur), "-i", ec]
+segs = keep_segments(main)
+remap = make_remap(segs)
+body = sum(b - a for a, b in segs)
+total = body + END_DUR
+print(f"{len(segs)} pieces, {body:.2f}s speech + {END_DUR}s end card")
+ov, ec, ass = overlay_png(), endcard_png(), subtitles_ass(remap)
 look = "eq=contrast=1.06:saturation=1.12:brightness=0.01,unsharp=5:5:0.6"
-fc = [f"[0:v]scale={W}:{H}:flags=lanczos,{look},setsar=1,fps=30[v0]"]
-prev = "v0"
-for k, (f, t0, s0, d) in enumerate(BROLL, 1):
+inputs = ["-i", main]
+fc = [f"[0:v]scale={W}:{H}:flags=lanczos,{look},setsar=1,fps=30,split={len(segs)}" +
+      "".join(f"[s{i}]" for i in range(len(segs))),
+      "[0:a]asplit=" + str(len(segs)) + "".join(f"[sa{i}]" for i in range(len(segs)))]
+cat = ""
+for i, (a, b) in enumerate(segs):
+    zoom = "" if i % 2 == 0 else f",scale={int(W*1.09)}:-2,crop={W}:{H}:(iw-{W})/2:(ih-{H})*0.35,setsar=1"
+    fc.append(f"[s{i}]trim={a}:{b},setpts=PTS-STARTPTS{zoom}[c{i}]")
+    fc.append(f"[sa{i}]atrim={a}:{b},asetpts=PTS-STARTPTS,afade=t=in:d=0.012,"
+              f"afade=t=out:st={b - a - 0.012:.3f}:d=0.012[ca{i}]")
+    cat += f"[c{i}][ca{i}]"
+fc.append(f"{cat}concat=n={len(segs)}:v=1:a=1[vcat][acat]")
+fc.append(f"[vcat]tpad=stop_mode=clone:stop_duration={END_DUR}[v0]")
+prev, k = "v0", 0
+for f, t0, s0, d in BROLL:
+    k += 1; t0 = remap(t0)
+    inputs += ["-ss", str(s0), "-t", str(d), "-i", os.path.join(SRC, f)]
     fc.append(f"[{k}:v]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},{look},"
-              f"fps=30,setsar=1,setpts=PTS-STARTPTS+{t0}/TB[b{k}]")
-    fc.append(f"[{prev}][b{k}]overlay=enable='between(t,{t0},{t0 + d - 0.04})':eof_action=pass[v{k}]")
+              f"fps=30,setsar=1,setpts=PTS-STARTPTS+{t0:.3f}/TB[b{k}]")
+    fc.append(f"[{prev}][b{k}]overlay=enable='between(t,{t0:.3f},{t0 + d - 0.04:.3f})':eof_action=pass[v{k}]")
     prev = f"v{k}"
-n = len(BROLL) + 1
+n = k + 1
+inputs += ["-loop", "1", "-t", f"{total:.3f}", "-i", ov, "-loop", "1", "-t", f"{total:.3f}", "-i", ec]
 fc.append(f"[{prev}]ass={ass}:fontsdir=/usr/share/fonts/opentype/inter[vs]")
 fc.append(f"[vs][{n}:v]overlay=shortest=1[vo]")
-fc.append(f"[{n + 1}:v]format=rgba,fade=in:st={END_CARD}:d=0.4:alpha=1[ecf]")
+fc.append(f"[{n + 1}:v]format=rgba,fade=in:st={body:.3f}:d=0.35:alpha=1[ecf]")
 fc.append(f"[vo][ecf]overlay=shortest=1,format=yuv420p[v]")
-fc.append("[0:a]highpass=f=80,afftdn=nf=-25,acompressor=threshold=-18dB:ratio=3:attack=5:release=100,"
-          "loudnorm=I=-14:TP=-1.5:LRA=9,aresample=48000[a]")
+fc.append("[acat]highpass=f=80,afftdn=nf=-25,acompressor=threshold=-18dB:ratio=3:attack=5:release=100,"
+          f"loudnorm=I=-14:TP=-1.5:LRA=9,aresample=48000,apad=whole_dur={total:.3f}[voice]")
+amap = "[voice]"
+if MUSIC:
+    inputs += ["-i", MUSIC]
+    m = n + 2
+    # music bed ~20 dB under the voice, swells on the end card, fades out
+    fc.append(f"[{m}:a]atrim=0:{total:.3f},asetpts=PTS-STARTPTS,aresample=48000,loudnorm=I=-30:TP=-6,"
+              f"volume='if(gte(t,{body:.3f}),min(1+(t-{body:.3f})*12,4.5),1)':eval=frame,"
+              f"afade=t=in:d=0.8,afade=t=out:st={total - 1.2:.3f}:d=1.2[mus]")
+    fc.append("[voice][mus]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.9[a]")
+    amap = "[a]"
 cmd = ["ffmpeg", "-y", "-v", "error", *inputs, "-filter_complex", ";".join(fc),
-       "-map", "[v]", "-map", "[a]", "-t", f"{dur:.3f}",
+       "-map", "[v]", "-map", amap, "-t", f"{total:.3f}",
        "-c:v", "libx264", "-preset", "slow", "-crf", "17", "-profile:v", "high", "-pix_fmt", "yuv420p",
-       "-r", "30", "-b:v", "0", "-maxrate", "16M", "-bufsize", "24M",
+       "-r", "30", "-maxrate", "16M", "-bufsize", "24M",
        "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", OUT]
 subprocess.run(cmd, check=True)
 print("done", OUT)
