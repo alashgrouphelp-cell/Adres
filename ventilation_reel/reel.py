@@ -3,11 +3,13 @@
 
 Structure (output seconds):
   0.0 – 5.1   hook: on-camera question "does your window sweat, do corners go mouldy?"
-  5.1 – 14.4  problem: voice-over over attic footage, problem words as red pills
- 14.4 – 24.1  solution: brand reveal on the music drop, installation footage,
-              checklist of what the voice-over says the team does
- 24.1 – 29.5  offer / call: on-camera "trust a reliable team", WhatsApp button
- 29.5 – 33.0  end card: logo + animated "Напишите в WhatsApp" button
+  5.1 – 14.6  problem: voice-over over attic footage, problem words as red pills
+ 14.6 – 19.4  solution: brand reveal on the music drop at the client's new house,
+              "calculates for the whole house and does all the installation"
+ 19.4 – 28.3  benefits: fresh air, less condensation/moisture, no mould, comfort (checklist)
+ 28.3 – 32.7  offer: "measuring and calculation are free, warranty on all installation"
+ 32.7 – 35.4  call: on-camera "tap the link below" + WhatsApp button
+ 35.4 – 38.4  end card: logo + animated "Напишите в WhatsApp" button
 
 Every caption is the speaker's own words (Kazakh), transcribed and checked by
 hand; nothing outside the recordings is claimed.
@@ -26,7 +28,13 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 W, H, FPS = 1080, 1920, 30
-DUR = 33.0
+DUR = 38.4
+T_DROP = 14.62    # brand reveal / music drop
+T_BEN = 19.40     # benefits
+T_OFFER = 28.274  # offer
+T_CALL = 32.70    # on-camera call
+T_WA = 33.78      # WhatsApp button appears
+T_END = 35.40     # end card
 FONT_BLACK = "/usr/share/fonts/opentype/inter/InterDisplay-Black.otf"
 FONT_BOLD = "/usr/share/fonts/opentype/inter/InterDisplay-ExtraBold.otf"
 FONT_SYM = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
@@ -38,9 +46,9 @@ GREEN = (37, 211, 102)
 DARK = (14, 16, 20)
 
 # music: Tech House vibes (Mixkit), 123 BPM; the louder section starts at
-# 15.645 s of the track and is placed on the brand reveal (14.38 s).
+# 15.645 s of the track and is placed on the brand reveal (T_DROP).
 MUSIC_FILE = "music_130.mp3"
-MUSIC_OFFSET = 1.265
+MUSIC_OFFSET = 15.645 - 14.62
 BEAT = 60 / 123
 
 # ---------------------------------------------------------------- grading
@@ -49,6 +57,8 @@ GRADE = {
     "warm": "eq=contrast=1.09:saturation=1.14:gamma=0.96,colorbalance=rs=0.02:rm=0.03:bm=-0.03:bh=-0.02",
     "problem": "eq=contrast=1.12:saturation=0.55:brightness=-0.05:gamma=0.92,colorbalance=bs=0.07:bm=0.04:rs=-0.03",
     "roof": "eq=contrast=1.12:saturation=1.18:gamma=0.94,colorbalance=rm=0.03:bh=-0.03,unsharp=5:5:0.8",
+    "cool": "eq=contrast=1.1:saturation=0.8:gamma=0.95,colorbalance=bs=0.05:bm=0.03,unsharp=5:5:0.7",
+    "sunny": "eq=contrast=1.07:saturation=1.12:gamma=0.97,colorbalance=rm=0.02:bh=-0.02",
     "endbg": "eq=contrast=1.08:saturation=1.2:gamma=0.9:brightness=-0.06,unsharp=5:5:0.6",
 }
 
@@ -56,10 +66,17 @@ GRADE = {
 # t0/t1 output time; src start; speed (number or [(t_rel, speed), ...]);
 # zoom (z0, z1) over the shot; focus = point kept in frame (0..1); trans = in-transition
 SHOTS = [
-    dict(t0=0.000, t1=2.920, file="IMG_9045.MOV", src=1.92, zoom=(1.30, 1.24), focus=(0.42, 0.58),
+    # --- hook
+    dict(t0=0.000, t1=0.950, file="IMG_9045.MOV", src=1.92, zoom=(1.30, 1.26), focus=(0.42, 0.58),
          grade="natural", trans="hook"),
+    # cutaways from the reference reel: sweating window, then the mouldy corner
+    dict(t0=0.950, t1=1.860, file="example.mp4", src=22.75, zoom=(1.36, 1.46), focus=(0.5, 0.68),
+         grade="cool", trans="punch"),
+    dict(t0=1.860, t1=2.920, file="example.mp4", src=24.45, speed=0.9, zoom=(1.58, 1.66), focus=(0.62, 0.585),
+         grade="cool", trans="punch", clean=[(0.62, 0.76, "yellow")]),
     dict(t0=2.920, t1=5.111, file="IMG_9045.MOV", src=4.84, zoom=(1.62, 1.70), focus=(0.40, 0.57),
          grade="natural", trans="punch"),
+    # --- problem
     dict(t0=5.111, t1=7.063, file="IMG_9040.MOV", src=0.30, zoom=(1.0, 1.12), focus=(0.55, 0.5),
          grade="warm", trans="punch"),
     dict(t0=7.063, t1=9.014, file="IMG_9031.MOV", src=0.40, zoom=(1.16, 1.0), focus=(0.5, 0.5),
@@ -70,44 +87,57 @@ SHOTS = [
          grade="problem", trans="cut"),
     dict(t0=11.453, t1=12.916, file="IMG_9029.MOV", src=0.6, zoom=(1.12, 1.02), focus=(0.5, 0.5),
          grade="problem", trans="punch"),
-    dict(t0=12.916, t1=14.380, file="IMG_9035.MOV", src=0.2, speed=0.9, zoom=(1.0, 1.12), focus=(0.5, 0.6),
+    dict(t0=12.916, t1=T_DROP, file="IMG_9035.MOV", src=0.15, speed=0.9, zoom=(1.0, 1.12), focus=(0.5, 0.6),
          grade="problem", trans="cut"),
-    # --- brand reveal on the drop
-    dict(t0=14.380, t1=15.843, file="IMG_9030.MOV", src=1.45,
+    # --- brand reveal at the new house, then installation
+    dict(t0=T_DROP, t1=16.060, file="IMG_9053.MOV", src=T_DROP - 6.50, zoom=(1.0, 1.06), focus=(0.5, 0.55),
+         grade="sunny", trans="flash"),
+    dict(t0=16.060, t1=17.040, file="IMG_9053.MOV", src=16.06 - 6.50, zoom=(1.95, 2.0), focus=(0.5, 0.57),
+         grade="sunny", trans="punch"),
+    dict(t0=17.040, t1=18.500, file="IMG_9030.MOV", src=1.45,
          speed=[(0.0, 1.8), (0.42, 1.8), (0.62, 0.45), (2.0, 0.45)],
-         zoom=(1.18, 1.04), focus=(0.5, 0.45), grade="warm", trans="flash"),
-    dict(t0=15.843, t1=16.818, file="IMG_9033.MOV", src=0.7, speed=1.3, zoom=(1.0, 1.1), focus=(0.5, 0.55),
-         grade="warm", trans="punch"),
-    dict(t0=16.818, t1=17.794, file="IMG_9048.MOV", src=0.25, zoom=(1.12, 1.2), focus=(0.5, 0.5),
+         zoom=(1.18, 1.04), focus=(0.5, 0.45), grade="warm", trans="punch"),
+    dict(t0=18.500, t1=T_BEN, file="IMG_9048.MOV", src=0.25, zoom=(1.12, 1.2), focus=(0.5, 0.5),
          grade="warm", trans="cut"),
-    dict(t0=17.794, t1=18.770, file="IMG_9049.MOV", src=0.6, zoom=(1.1, 1.0), focus=(0.5, 0.5),
+    # --- benefits
+    dict(t0=T_BEN, t1=21.445, file="example.mp4", src=28.6, zoom=(1.36, 1.46), focus=(0.5, 0.68),
          grade="warm", trans="punch"),
-    dict(t0=18.770, t1=20.233, file="IMG_9034.MOV", src=1.25,
+    dict(t0=21.445, t1=22.908, file="IMG_9034.MOV", src=1.25,
          speed=[(0.0, 1.5), (0.3, 1.5), (0.5, 0.6), (2.0, 0.6)],
-         zoom=(1.0, 1.08), focus=(0.5, 0.5), grade="warm", trans="cut"),
-    dict(t0=20.233, t1=21.208, file="IMG_9036.MOV", src=0.4, speed=0.8, zoom=(1.15, 1.02), focus=(0.5, 0.55),
+         zoom=(1.0, 1.08), focus=(0.5, 0.5), grade="warm", trans="punch"),
+    dict(t0=22.908, t1=23.884, file="IMG_9049.MOV", src=0.6, zoom=(1.1, 1.0), focus=(0.5, 0.5),
+         grade="warm", trans="cut"),
+    dict(t0=23.884, t1=24.860, file="IMG_9036.MOV", src=0.4, speed=0.8, zoom=(1.15, 1.02), focus=(0.5, 0.55),
          grade="warm", trans="punch"),
-    dict(t0=21.208, t1=22.184, file="e0bf.mp4", src=35.9, zoom=(1.0, 1.1), focus=(0.5, 0.45),
+    dict(t0=24.860, t1=26.323, file="e0bf.mp4", src=1.0, zoom=(1.0, 1.1), focus=(0.4, 0.5),
          grade="roof", trans="punch"),
-    dict(t0=22.184, t1=23.160, file="e0bf.mp4", src=39.1, zoom=(1.08, 1.0), focus=(0.5, 0.5),
-         grade="roof", trans="cut"),
-    dict(t0=23.160, t1=24.135, file="e0bf.mp4", src=47.2, zoom=(1.0, 1.08), focus=(0.5, 0.5),
+    dict(t0=26.323, t1=T_OFFER, file="IMG_9053.MOV", src=0.2, zoom=(1.18, 1.0), focus=(0.5, 0.45),
+         grade="sunny", trans="cut"),
+    # --- offer
+    dict(t0=T_OFFER, t1=30.225, file="e0bf.mp4", src=47.2, zoom=(1.0, 1.1), focus=(0.5, 0.5),
+         grade="roof", trans="flash"),
+    dict(t0=30.225, t1=31.688, file="e0bf.mp4", src=39.1, zoom=(1.1, 1.0), focus=(0.5, 0.5),
+         grade="roof", trans="punch"),
+    dict(t0=31.688, t1=T_CALL, file="e0bf.mp4", src=70.0, zoom=(1.0, 1.08), focus=(0.5, 0.5),
          grade="roof", trans="punch"),
     # --- call
-    dict(t0=24.135, t1=27.000, file="IMG_9050.MOV", src=0.785, zoom=(1.0, 1.07), focus=(0.46, 0.45),
+    dict(t0=T_CALL, t1=33.740, file="IMG_9050.MOV", src=3.52, zoom=(1.22, 1.28), focus=(0.46, 0.55),
          grade="natural", trans="punch"),
-    dict(t0=27.000, t1=29.500, file="IMG_9050.MOV", src=3.65, zoom=(1.48, 1.55), focus=(0.46, 0.50),
+    dict(t0=33.740, t1=T_END, file="IMG_9050.MOV", src=4.56, zoom=(1.48, 1.55), focus=(0.46, 0.50),
          grade="natural", trans="punch"),
     # --- end card background
-    dict(t0=29.500, t1=DUR, file="e0bf.mp4", src=1.0, zoom=(1.05, 1.18), focus=(0.4, 0.5),
+    dict(t0=T_END, t1=DUR, file="e0bf.mp4", src=77.6, zoom=(1.05, 1.18), focus=(0.5, 0.5),
          grade="endbg", trans="flash"),
 ]
 
 # voice: (file, src_start, src_end, out_start)
+A, B, G, E, F = -1.92, 4.26, 6.50, 17.30, 29.18   # src->out offsets of the voice takes
 VOICE = [
     ("IMG_9045.MOV", 1.92, 7.03, 0.0),
-    ("IMG_9047.MOV", 0.85, 19.90, 5.11),
-    ("IMG_9050.MOV", 0.95, 6.05, 24.30),
+    ("IMG_9047.MOV", 0.85, 10.22, 0.85 + B),
+    ("IMG_9053.MOV", 8.08, 12.78, 8.08 + G),
+    ("IMG_9054.MOV", 2.10, 15.35, 2.10 + E),
+    ("IMG_9050.MOV", 3.58, 6.05, 3.58 + F),
 ]
 
 # sound effects: (name, time, gain dB)
@@ -118,18 +148,21 @@ SFX = [
     ("whoosh", 4.92, -15),
     ("whoosh_short", 8.94, -19), ("whoosh", 11.30, -18),
     ("pop", 11.86, -15), ("pop", 12.56, -15), ("pop", 13.16, -15),
-    ("riser", 13.28, -17), ("impact", 14.36, -7),
-    ("whoosh_short", 15.76, -18), ("whoosh_short", 17.71, -19),
-    ("pop", 17.14, -15), ("pop", 17.62, -15),
-    ("whoosh", 18.63, -19), ("whoosh_short", 20.15, -19), ("whoosh", 21.07, -18),
-    ("pop", 22.18, -15), ("whoosh_short", 23.08, -19), ("whoosh", 24.00, -18),
-    ("whoosh_short", 26.92, -18), ("pop", 27.98, -14),
-    ("whoosh", 29.36, -14), ("impact", 29.48, -11),
-    ("pop", 29.78, -15), ("pop", 30.32, -15), ("click", 31.30, -10), ("pop", 31.32, -18),
+    ("riser", 13.52, -17), ("impact", T_DROP - 0.02, -7),
+    ("whoosh_short", 15.98, -18), ("whoosh", 16.92, -18), ("whoosh_short", 18.42, -20),
+    ("whoosh", 19.26, -16),
+    ("pop", 2.82 + E, -15), ("pop", 4.36 + E, -15), ("pop", 6.60 + E, -15), ("pop", 8.98 + E, -15),
+    ("whoosh_short", 21.37, -19), ("whoosh_short", 23.80, -20), ("whoosh", 24.75, -19),
+    ("whoosh", T_OFFER - 0.14, -16),
+    ("impact", 12.16 + E - 0.03, -10), ("whoosh_short", 30.15, -19), ("impact", 14.24 + E - 0.03, -10),
+    ("whoosh_short", T_CALL - 0.08, -18), ("whoosh_short", 33.66, -19), ("pop", T_WA, -14),
+    ("whoosh", T_END - 0.14, -14), ("impact", T_END - 0.02, -11),
+    ("pop", T_END + 0.28, -15), ("pop", T_END + 0.82, -15),
+    ("click", T_END + 1.80, -10), ("pop", T_END + 1.82, -18),
 ]
 
 # captions: list of chunks; each chunk = list of lines; line = list of
-# (word, t, style) with style "" | "big" | "hl" (yellow) | "bad" (red);
+# (word, t, style) with style "" | "big" | "huge" | "hl" (yellow) | "bad" (red) | "box" (yellow plate);
 # a chunk shows from its first word until the next chunk (or `end`).
 C = []
 
@@ -138,13 +171,14 @@ def chunk(lines, end=None, anchor=1400):
     C.append(dict(lines=lines, end=end, anchor=anchor))
 
 
-A, B, D = -1.92, 4.26, 23.35   # src->out offsets of the three voice takes
+# hook (IMG_9045, on camera)
 chunk([[("ҮЙЛЕРІҢІЗДІҢ", 2.00 + A, ""), ("ТЕРЕЗЕСІ", 2.86 + A, "")],
        [("ТЕРЛЕЙ", 3.34 + A, "hl big"), ("МЕ?", 3.56 + A, "hl big")]])
 chunk([[("БҰРЫШТАР", 3.78 + A, "")], [("КӨГЕРЕ", 4.28 + A, "hl big"), ("МЕ?", 4.56 + A, "hl big")]])
 chunk([[("ОНЫҢ", 4.90 + A, ""), ("СЕБЕБІ —", 5.24 + A, "")],
        [("ВЕНТИЛЯЦИЯНЫҢ", 5.58 + A, "hl big")],
        [("ДҰРЫС", 6.30 + A, "big"), ("БОЛМАУЫ", 6.46 + A, "big")]], end=5.11)
+# problem (IMG_9047, voice-over)
 chunk([[("ҚАЗІРГІ", 0.96 + B, ""), ("ҮЙЛЕРДІ", 1.68 + B, "")],
        [("УТЕПЛЕНИЕМЕН", 2.08 + B, "hl big")], [("САЛЫП,", 2.70 + B, "")]])
 chunk([[("ПЯТИКАМЕРНЫЙ", 3.04 + B, "hl big")], [("ТЕРЕЗЕ", 3.74 + B, "big")],
@@ -156,28 +190,31 @@ chunk([[("СОНЫҢ", 6.88 + B, ""), ("САЛДАРЫНАН", 7.20 + B, "")],
        [("КОНДЕНСАТ,", 7.60 + B, "bad big")]])
 chunk([[("ЗЕҢ", 8.30 + B, "bad big"), ("ЖӘНЕ", 8.70 + B, "")],
        [("АУЫР", 8.90 + B, "bad big"), ("АУА", 9.32 + B, "bad big")],
-       [("ПАЙДА", 9.50 + B, ""), ("БОЛАДЫ", 9.80 + B, "")]], end=14.38)
-# 14.38–15.5: "Тепло Сервис" is shown by the logo slam instead of a caption
-chunk([[("ҮЙІҢІЗГЕ", 11.26 + B, ""), ("ДҰРЫС", 11.72 + B, "")],
-       [("ВЕНТИЛЯЦИЯ", 12.08 + B, "hl big")], [("ЖҮЙЕСІН", 12.48 + B, "big")]])
-chunk([[("ЖОБАЛАП,", 12.88 + B, "hl big")], [("ОРНАТЫП", 13.36 + B, "hl big")],
-       [("БЕРЕДІ", 13.94 + B, "")]])
-chunk([[("ВЕНТИЛЯЦИЯНЫ", 14.38 + B, "")],
-       [("КЕЗ", 15.10 + B, "big"), ("КЕЛГЕН", 15.35 + B, "big")], [("ЖЕРГЕ", 15.64 + B, "big")]])
-chunk([[("ҚОЮҒА", 15.98 + B, "")], [("БОЛМАЙДЫ", 16.36 + B, "bad big")]])
-chunk([[("ОНЫҢ", 16.84 + B, ""), ("ӨЗ", 17.36 + B, "")],
-       [("ОРНЫ", 17.60 + B, "hl big"), ("БАР", 17.78 + B, "hl big")]])
-chunk([[("БІЗ", 17.92 + B, ""), ("ОНЫ", 18.36 + B, ""), ("ҚАЛАЙ", 18.54 + B, "")],
-       [("ЖАСАУ", 18.84 + B, "big")]])
-chunk([[("КЕРЕК", 19.06 + B, ""), ("ЕКЕНІН", 19.22 + B, "")],
-       [("БІЛЕМІЗ", 19.36 + B, "hl big")]], end=24.135)
-chunk([[("ҮЙІҢІЗДІҢ", 1.10 + D, "")], [("ВЕНТИЛЯЦИЯСЫН", 1.50 + D, "big")]])
-chunk([[("СЕНІМДІ", 2.20 + D, "hl big")], [("КОМАНДАҒА", 2.68 + D, "hl big")],
-       [("ТАПСЫРЫҢЫЗ", 3.22 + D, "")]])
-chunk([[("ТОЛЫҚ", 3.70 + D, ""), ("АҚПАРАТ", 3.95 + D, "")], [("АЛУ", 4.20 + D, ""), ("ҮШІН", 4.32 + D, "")]],
+       [("ПАЙДА", 9.50 + B, ""), ("БОЛАДЫ", 9.80 + B, "")]], end=T_DROP)
+# solution (IMG_9053, at the house). "Тепло Сервис компаниясы" is carried by the logo slam.
+chunk([[("ТОЛЫҚ", 9.22 + G, ""), ("ҮЙІҢІЗГЕ", 9.60 + G, "")], [("ЕСЕПТЕП,", 10.26 + G, "hl big")]])
+chunk([[("МОНТАЖ", 10.78 + G, "hl big")], [("ЖҰМЫСТАРЫМЕН", 11.10 + G, "")]])
+chunk([[("БАРЛЫҒЫН", 11.56 + G, "big")], [("ЖАСАП", 12.10 + G, ""), ("БЕРЕДІ", 12.34 + G, "")]],
+      end=T_BEN)
+# benefits (IMG_9054, voice-over)
+chunk([[("БІРІНШІДЕН,", 2.28 + E, "")], [("ТАЗА", 2.82 + E, "hl big"), ("АУАНЫҢ", 3.06 + E, "hl big")],
+       [("ТҰРАҚТЫ", 3.44 + E, ""), ("АЙНАЛЫМЫ", 3.72 + E, "")]])
+chunk([[("КОНДЕНСАТТЫҢ,", 4.36 + E, "big")], [("АРТЫҚ", 5.20 + E, ""), ("ЫЛҒАЛДЫҢ", 5.52 + E, "")],
+       [("АЗАЮЫ", 5.94 + E, "hl big")]])
+chunk([[("ПЛЕСЕНЬ,", 6.60 + E, "big")], [("КӨГЕРУДЕН", 7.68 + E, "hl big")], [("САҚТАЙДЫ", 8.30 + E, "")]])
+chunk([[("ҮЙІҢІЗ", 8.98 + E, "")], [("КОМФОРТТЫ", 9.46 + E, "hl big")],
+       [("КЛИМАТТА", 10.02 + E, ""), ("ТҰРАДЫ", 10.58 + E, "")]], end=T_OFFER)
+# offer (IMG_9054)
+chunk([[("ӨЛШЕУ,", 11.08 + E, "big"), ("ЕСЕПТЕУ", 11.60 + E, "big")], [("ТЕГІН", 12.16 + E, "box huge")]],
+      anchor=1260)
+chunk([[("БАРЛЫҚ", 12.60 + E, ""), ("МОНТАЖ", 13.40 + E, "")], [("ЖҰМЫСТАРЫМЫЗҒА", 13.72 + E, "big")],
+       [("ГАРАНТИЯ", 14.24 + E, "box huge")], [("ЖАСАП", 14.68 + E, ""), ("БЕРЕМІЗ", 14.88 + E, "")]],
+      end=T_CALL, anchor=1400)
+# call (IMG_9050, on camera)
+chunk([[("ТОЛЫҚ", 3.70 + F, ""), ("АҚПАРАТ", 3.95 + F, "")], [("АЛУ", 4.20 + F, ""), ("ҮШІН", 4.32 + F, "")]],
       anchor=1270)
-chunk([[("ТӨМЕНДЕГІ", 4.60 + D, "")], [("СІЛТЕМЕГЕ", 5.06 + D, "big")],
-       [("БАСЫҢЫЗ", 5.46 + D, "hl big")]], end=29.5, anchor=1270)
+chunk([[("ТӨМЕНДЕГІ", 4.60 + F, "")], [("СІЛТЕМЕГЕ", 5.06 + F, "big")],
+       [("БАСЫҢЫЗ", 5.46 + F, "hl big")]], end=T_END, anchor=1270)
 
 for i, c in enumerate(C):
     c["t0"] = c["lines"][0][0][1] - 0.04
@@ -263,6 +300,18 @@ def word_sprite(word, style, size):
     for k in ("hl", "bad"):
         if k in style.split():
             col = STYLE_COL[k]
+    if "box" in style.split():
+        t = text_img(word, size, DARK, shadow=False)
+        px, py = int(size * 0.22), int(size * 0.02)
+        img = Image.new("RGBA", (t.width + 2 * px + 30, t.height + 2 * py + 30), (0, 0, 0, 0))
+        sh = Image.new("RGBA", img.size, (0, 0, 0, 0))
+        r = int(size * 0.22)
+        ImageDraw.Draw(sh).rounded_rectangle((15, 25, img.width - 15, img.height - 5), r, fill=(0, 0, 0, 140))
+        img.alpha_composite(sh.filter(ImageFilter.GaussianBlur(10)))
+        ImageDraw.Draw(img).rounded_rectangle((15, 15 + int(size * 0.1), img.width - 15,
+                                               img.height - 15 - int(size * 0.02)), r, fill=YELLOW)
+        img.alpha_composite(t, (15 + px, 15 + py))
+        return np.array(img)
     img = text_img(word, size, col, stroke=max(4, size // 14), stroke_fill=(0, 0, 0))
     return np.array(img)
 
@@ -272,7 +321,8 @@ def layout(chunk_):
     rows = []
     for line in chunk_["lines"]:
         big = any("big" in s for _, _, s in line)
-        size = 108 if big else 62
+        huge = any("huge" in s for _, _, s in line)
+        size = 150 if huge else 108 if big else 62
         sprites = [word_sprite(w, s, size) for w, _, s in line]
         gap = -int(size * 0.18)
         width = sum(s.shape[1] for s in sprites) + gap * (len(sprites) - 1)
@@ -464,11 +514,29 @@ def shot_frames(shot, src_dir):
             if len(buf) < size:
                 break
             last = np.frombuffer(buf, np.uint8).reshape(H, W, 3)
+            if shot.get("clean"):
+                last = clean_text(last, shot["clean"])
             k += 1
         yield last
         out_i += 1
     p.stdout.close()
     p.wait()
+
+
+def clean_text(img, bands):
+    """Remove burned-in captions inside horizontal bands (fractions of height) by inpainting."""
+    img = img.copy()
+    for y0, y1, kind in bands:
+        a, b = int(y0 * H), int(y1 * H)
+        roi = img[a:b]
+        r, g, bl = (roi[..., i].astype(np.int16) for i in range(3))
+        if kind == "white":
+            m = (np.minimum(np.minimum(r, g), bl) > 200) & (np.maximum(np.maximum(r, g), bl) - np.minimum(np.minimum(r, g), bl) < 40)
+        else:
+            m = (r > 150) & (g > 110) & (bl < 140) & (r - bl > 60)
+        m = cv2.dilate(m.astype(np.uint8) * 255, np.ones((17, 17), np.uint8))
+        img[a:b] = cv2.inpaint(np.ascontiguousarray(roi), m, 9, cv2.INPAINT_TELEA)
+    return img
 
 
 def zoom_frame(img, z, focus):
@@ -488,7 +556,8 @@ def render_video(src_dir, out_path, logo_path=None):
     bad_pills = [(pill(t, RED + (255,), icon="✕", icon_fill=WHITE, size=52), tt)
                  for t, tt in (("КОНДЕНСАТ", 7.60 + B), ("ЗЕҢ", 8.30 + B), ("АУЫР АУА", 8.90 + B))]
     checks = [(pill(t, (18, 20, 24, 225), icon="✓", icon_fill=YELLOW, size=48), tt)
-              for t, tt in (("ЖОБАЛАУ", 12.88 + B), ("ОРНАТУ", 13.36 + B), ("ГЕРМЕТИЗАЦИЯ", 22.18))]
+              for t, tt in (("ТАЗА АУА", 2.82 + E), ("КОНДЕНСАТ АЗАЯДЫ", 4.36 + E),
+                            ("КӨГЕРУДЕН САҚТАЙДЫ", 6.60 + E), ("КОМФОРТТЫ КЛИМАТ", 8.98 + E))]
     wa_small = wa_button(780, 128, 50)
     wa_big = wa_button(900, 160, 56)
     ring = ring_img(900, 160)
@@ -497,6 +566,7 @@ def render_video(src_dir, out_path, logo_path=None):
     ru_cta = text_img("Напишите в WhatsApp", 56, WHITE, path=FONT_BOLD, squeeze=1.0)
     end_grad = gradient(0, 0, 0, H, 80, 190)
     cap_grad = gradient(0, 0, 900, 1600, 0, 120)
+    offer_grad = gradient(0, 0, 0, H, 90, 150)
 
     enc = subprocess.Popen(
         ["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}",
@@ -533,20 +603,22 @@ def render_video(src_dir, out_path, logo_path=None):
                 img = (img * (1 - k) + 255 * k).astype(np.uint8)
 
             # ------- graphics layers
-            if t < 29.5:
+            if T_OFFER <= t < T_CALL:
+                over(img, offer_grad, 0, 0, min(1, (t - T_OFFER) / 0.2))
+            elif t < T_END:
                 over(img, cap_grad, 0, 0)
             # problem pills
             for j, (p, tt) in enumerate(bad_pills):
                 dt = t - tt
-                if dt >= 0 and t < 14.38:
+                if dt >= 0 and t < T_DROP:
                     a = min(1, dt / 0.08)
                     x = 70 - 120 * (1 - ease_out(dt / 0.22))
                     s = 0.8 + 0.2 * back_out(dt / 0.25)
                     ph, pw = p.shape[:2]
                     over_scaled(img, p, x + pw / 2, 300 + j * 118 + ph / 2, s, a)
             # brand slam -> badge
-            if 14.38 <= t < 29.5:
-                dt = t - 14.38
+            if T_DROP <= t < T_END:
+                dt = t - T_DROP
                 lh, lw = lockup.shape[:2]
                 big_c = (540, 560)
                 badge_s = 0.42
@@ -562,8 +634,8 @@ def render_video(src_dir, out_path, logo_path=None):
             # checklist
             for j, (p, tt) in enumerate(checks):
                 dt = t - tt
-                if dt >= 0 and t < 24.135 + 0.25:
-                    out = max(0.0, t - 24.135) / 0.25
+                if dt >= 0 and t < T_OFFER + 0.25:
+                    out = max(0.0, t - T_OFFER) / 0.25
                     a = min(1, dt / 0.08) * (1 - out)
                     ph, pw = p.shape[:2]
                     x = 70 - 140 * (1 - ease_out(dt / 0.22)) - 200 * ease_io(out)
@@ -572,13 +644,13 @@ def render_video(src_dir, out_path, logo_path=None):
             # captions
             draw_captions(img, t)
             # WhatsApp CTA during the call
-            if 27.95 <= t < 29.5:
-                dt = t - 27.95
+            if T_WA <= t < T_END:
+                dt = t - T_WA
                 s = (0.7 + 0.3 * back_out(dt / 0.3)) * (1 + 0.035 * np.sin(dt * 9) * (dt > 0.3))
                 over_scaled(img, wa_small, 520, 1420 + 60 * (1 - ease_out(dt / 0.3)), s, min(1, dt / 0.1))
             # end card
-            if t >= 29.5:
-                dt = t - 29.5
+            if t >= T_END:
+                dt = t - T_END
                 over(img, end_grad, 0, 0, min(1, dt / 0.25))
                 over_scaled(img, lockup, 540, 560, 1.15 * (0.6 + 0.4 * back_out((dt - 0.25) / 0.35)),
                             min(1, max(0, dt - 0.25) / 0.1))
@@ -587,19 +659,19 @@ def render_video(src_dir, out_path, logo_path=None):
                     over_scaled(img, np.array(tg), 520, y + 40 * (1 - e), 1.0, e)
                 e = (dt - 0.8)
                 if e > 0:
-                    press = 1 - 0.07 * np.exp(-((t - 31.33) / 0.06) ** 2)
-                    pulse = 1 + 0.03 * np.sin((t - 30.3) * 7) * (t > 30.6)
+                    press = 1 - 0.07 * np.exp(-((dt - 1.83) / 0.06) ** 2)
+                    pulse = 1 + 0.03 * np.sin((dt - 0.8) * 7) * (dt > 1.1)
                     # pulsing outline rings
                     for ring_k in range(2):
-                        ph_ = ((t - 30.4) * 0.9 + ring_k * 0.5) % 1.0
-                        if t > 30.4:
+                        ph_ = ((dt - 0.9) * 0.9 + ring_k * 0.5) % 1.0
+                        if dt > 0.9:
                             over_scaled(img, ring, 520, 1130, 1 + 0.16 * ph_, 0.9 * (1 - ph_))
                     over_scaled(img, wa_big, 520, 1130 + 80 * (1 - ease_out(e / 0.3)),
                                 (0.75 + 0.25 * back_out(e / 0.35)) * press * pulse, min(1, e / 0.1))
                     ee = ease_out((dt - 1.05) / 0.3)
                     over_scaled(img, np.array(ru_cta), 520, 1290 + 30 * (1 - ee), 1.0, ee)
                 # tap indicator
-                tt = t - 31.25
+                tt = dt - 1.75
                 if 0 <= tt < 0.6:
                     ov = np.zeros((300, 300, 4), np.uint8)
                     rr = int(30 + 110 * ease_out(tt / 0.6))
