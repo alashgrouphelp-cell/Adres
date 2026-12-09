@@ -46,8 +46,8 @@ LINES = [
     (71.74, 74.65, "төмендегі WhatsApp нөміріне жазыңыздар."),
     (75.28, 77.24, "Ауырмаңыздар, сау болыңыздар!"),
 ]
-# hand-picked cuts (original timeline): "ы-ы-ы" filler after "зияны болмайды"
-MANUAL_CUTS = [(28.24, 30.12)]
+# hand-picked cuts (original timeline): "ыы" fillers
+MANUAL_CUTS = [(3.50, 4.42), (10.95, 11.60), (15.38, 15.85), (28.24, 30.12)]
 SPEECH_IN, SPEECH_OUT = 0.90, 77.30
 PAUSE_MAX, PAUSE_KEEP = 0.30, 0.12      # pauses longer than this keep 2x PAUSE_KEEP
 END_DUR = 2.6
