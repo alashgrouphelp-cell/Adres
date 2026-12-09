@@ -221,10 +221,20 @@ chunk([[("ТОЛЫҚ", 3.70 + F, ""), ("АҚПАРАТ", 3.95 + F, "")], [("АЛ
 chunk([[("ТӨМЕНДЕГІ", 4.60 + F, "")], [("СІЛТЕМЕГЕ", 5.06 + F, "big")],
        [("БАСЫҢЫЗ", 5.46 + F, "hl big")]], end=T_END, anchor=1270)
 
-for i, c in enumerate(C):
-    c["t0"] = c["lines"][0][0][1] - 0.04
-    if c["end"] is None:
-        c["end"] = C[i + 1]["lines"][0][0][1] - 0.04 if i + 1 < len(C) else DUR
+# graphics driven by the timeline (a second cut can override these, see reel_case.py)
+BAD_PILLS = [("КОНДЕНСАТ", 7.60 + B), ("ЗЕҢ", 8.30 + B), ("АУЫР АУА", 8.90 + B)]
+CHECK_ITEMS = [("ТАЗА АУА", 2.82 + E), ("КОНДЕНСАТ АЗАЯДЫ", 4.36 + E),
+               ("КӨГЕРУДЕН САҚТАЙДЫ", 6.60 + E), ("КОМФОРТТЫ КЛИМАТ", 8.98 + E)]
+CHECK_SIZE = 48
+TAGLINE = ("ВЕНТИЛЯЦИЯ ЖҮЙЕСІН", "ЖОБАЛАП, ОРНАТЫП БЕРЕДІ")
+
+
+def finalize_captions():
+    for i, c in enumerate(C):
+        c["t0"] = c["lines"][0][0][1] - 0.04
+        if c.get("auto_end", c["end"] is None):
+            c["auto_end"] = True
+            c["end"] = C[i + 1]["lines"][0][0][1] - 0.04 if i + 1 < len(C) else DUR
 
 
 # ---------------------------------------------------------------- helpers
@@ -347,10 +357,13 @@ def layout(chunk_):
     return items
 
 
-LAYOUTS = [layout(c) for c in C]
+LAYOUTS = []
 
 
 def draw_captions(frame, t):
+    if len(LAYOUTS) != len(C):
+        finalize_captions()
+        LAYOUTS[:] = [layout(c) for c in C]
     for c, items in zip(C, LAYOUTS):
         if not (c["t0"] <= t < c["end"]):
             continue
@@ -568,16 +581,13 @@ def zoom_frame(img, z, focus):
 def render_video(src_dir, out_path, logo_path=None):
     vig = vignette()
     lockup = logo_lockup(1.0, logo_path)
-    bad_pills = [(pill(t, RED + (255,), icon="✕", icon_fill=WHITE, size=52), tt)
-                 for t, tt in (("КОНДЕНСАТ", 7.60 + B), ("ЗЕҢ", 8.30 + B), ("АУЫР АУА", 8.90 + B))]
-    checks = [(pill(t, NAVY + (232,), icon="✓", icon_fill=CYAN, size=48), tt)
-              for t, tt in (("ТАЗА АУА", 2.82 + E), ("КОНДЕНСАТ АЗАЯДЫ", 4.36 + E),
-                            ("КӨГЕРУДЕН САҚТАЙДЫ", 6.60 + E), ("КОМФОРТТЫ КЛИМАТ", 8.98 + E))]
+    bad_pills = [(pill(t, RED + (255,), icon="✕", icon_fill=WHITE, size=52), tt) for t, tt in BAD_PILLS]
+    checks = [(pill(t, NAVY + (232,), icon="✓", icon_fill=CYAN, size=CHECK_SIZE), tt) for t, tt in CHECK_ITEMS]
     wa_small = wa_button(780, 128, 50)
     wa_big = wa_button(900, 160, 56)
     ring = ring_img(900, 160)
-    tagline = text_img("ВЕНТИЛЯЦИЯ ЖҮЙЕСІН", 66, WHITE, stroke=0)
-    tagline2 = text_img("ЖОБАЛАП, ОРНАТЫП БЕРЕДІ", 66, YELLOW, stroke=0)
+    tagline = text_img(TAGLINE[0], 66, WHITE, stroke=0)
+    tagline2 = text_img(TAGLINE[1], 66, YELLOW, stroke=0)
     ru_cta = text_img("Напишите в WhatsApp", 56, WHITE, path=FONT_BOLD, squeeze=1.0)
     end_grad = gradient(0, 0, 0, H, 80, 190)
     cap_grad = gradient(0, 0, 900, 1600, 0, 120)
@@ -655,7 +665,7 @@ def render_video(src_dir, out_path, logo_path=None):
                     ph, pw = p.shape[:2]
                     x = 70 - 140 * (1 - ease_out(dt / 0.22)) - 200 * ease_io(out)
                     s = 0.8 + 0.2 * back_out(dt / 0.25)
-                    over_scaled(img, p, x + pw / 2, (395 if logo_path else 370) + j * 108 + ph / 2, s, a)
+                    over_scaled(img, p, x + pw / 2, (395 if logo_path else 370) + j * int(CHECK_SIZE * 2.25) + ph / 2, s, a)
             # captions
             draw_captions(img, t)
             # WhatsApp CTA during the call
