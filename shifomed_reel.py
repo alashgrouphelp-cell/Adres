@@ -228,15 +228,16 @@ fc.append(f"[vs][{n}:v]overlay=shortest=1[vo]")
 fc.append(f"[{n + 1}:v]format=rgba,fade=in:st={body:.3f}:d=0.35:alpha=1[ecf]")
 fc.append(f"[vo][ecf]overlay=shortest=1,format=yuv420p[v]")
 fc.append("[acat]highpass=f=80,afftdn=nf=-25,acompressor=threshold=-18dB:ratio=3:attack=5:release=100,"
-          f"loudnorm=I=-14:TP=-1.5:LRA=9,aresample=48000,apad=whole_dur={total:.3f}[voice]")
+          f"loudnorm=I=-14:TP=-1.5:LRA=9,aresample=48000,apad=whole_dur={total:.3f},asplit[voice][vkey]")
 amap = "[voice]"
 if MUSIC:
     inputs += ["-i", MUSIC]
     m = n + 2
-    # music bed ~20 dB under the voice, swells on the end card, fades out
-    fc.append(f"[{m}:a]atrim=0:{total:.3f},asetpts=PTS-STARTPTS,aresample=48000,loudnorm=I=-30:TP=-6,"
-              f"volume='if(gte(t,{body:.3f}),min(1+(t-{body:.3f})*12,4.5),1)':eval=frame,"
-              f"afade=t=in:d=0.8,afade=t=out:st={total - 1.2:.3f}:d=1.2[mus]")
+    # music bed ~24 dB under the voice, ducked further while he speaks, swells on the end card, fades out
+    fc.append(f"[{m}:a]atrim=0:{total:.3f},asetpts=PTS-STARTPTS,aresample=48000,loudnorm=I=-24:TP=-4,volume=-14dB,"
+              f"volume='if(gte(t,{body:.3f}),min(1+(t-{body:.3f})*8,3.5),1)':eval=frame,"
+              f"afade=t=in:d=0.8,afade=t=out:st={total - 1.2:.3f}:d=1.2[mus0]")
+    fc.append("[mus0][vkey]sidechaincompress=threshold=0.03:ratio=4:attack=20:release=400[mus]")
     fc.append("[voice][mus]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.9[a]")
     amap = "[a]"
 cmd = ["ffmpeg", "-y", "-v", "error", *inputs, "-filter_complex", ";".join(fc),
