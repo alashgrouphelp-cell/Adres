@@ -20,5 +20,8 @@ get 1_ZUTaG8go7UUgvqR7CQB3SaxgbtHQJfZ IMG_9047.MOV
 get 170Xor_DhF4aomIzzb2MkrKvpIUR2n-kh IMG_9048.MOV
 get 1oBaeWCdkhBy5yrtliU4IQ18JIz3ALbff IMG_9049.MOV
 get 10cYFPYcvRdAhqzI_gLaoHUk4c5aTDKXe IMG_9050.MOV
+# second folder (1yG-IzdZKjUoXqq7h2pJ52UPvFNToDX6x)
+get 1uKn2rthrwM-aZmVqVIJDlmo1PJbdbvEQ IMG_9053.MOV
+get 156fosKPVSParPtZlKQ2QV1oUXWB-qAsN IMG_9054.MOV
 curl -sSL -o "$D/music_130.mp3" https://assets.mixkit.co/music/130/130.mp3
-echo "sources -> $D"
+echo "sources -> $D  (copy the reference reel there as example.mp4 by hand)"

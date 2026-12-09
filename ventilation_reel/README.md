@@ -1,6 +1,6 @@
 # Тепло Сервис — рекламный Reels (вентиляция)
 
-`teplo_servis_reel.mp4` — 1080×1920, 30 fps, H.264 High (CRF 16) + AAC 256k, 33 с.
+`teplo_servis_reel.mp4` — 1080×1920, 30 fps, H.264 High (CRF 16) + AAC 256k, 38 с.
 
 Пересборка:
 ```bash

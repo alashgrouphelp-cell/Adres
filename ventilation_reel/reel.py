@@ -15,7 +15,8 @@ Every caption is the speaker's own words (Kazakh), transcribed and checked by
 hand; nothing outside the recordings is claimed.
 
 Usage: python3 reel.py SRC_DIR SFX_DIR OUT.mp4 [--logo logo.png]
-SRC_DIR holds the Drive files (IMG_90xx.MOV, e0bf.mp4) and music_130.mp3.
+SRC_DIR holds the Drive files (IMG_90xx.MOV, e0bf.mp4), music_130.mp3 and example.mp4
+(the reference reel the client uploaded; used for the window/mould/attic cutaways).
 """
 import argparse
 import subprocess
@@ -57,6 +58,7 @@ GRADE = {
     "warm": "eq=contrast=1.09:saturation=1.14:gamma=0.96,colorbalance=rs=0.02:rm=0.03:bm=-0.03:bh=-0.02",
     "problem": "eq=contrast=1.12:saturation=0.55:brightness=-0.05:gamma=0.92,colorbalance=bs=0.07:bm=0.04:rs=-0.03",
     "roof": "eq=contrast=1.12:saturation=1.18:gamma=0.94,colorbalance=rm=0.03:bh=-0.03,unsharp=5:5:0.8",
+    "lift": "eq=contrast=1.06:saturation=1.1:gamma=1.18:brightness=0.03,colorbalance=rm=0.03:bm=-0.02,unsharp=5:5:0.7",
     "cool": "eq=contrast=1.1:saturation=0.8:gamma=0.95,colorbalance=bs=0.05:bm=0.03,unsharp=5:5:0.7",
     "sunny": "eq=contrast=1.07:saturation=1.12:gamma=0.97,colorbalance=rm=0.02:bh=-0.02",
     "endbg": "eq=contrast=1.08:saturation=1.2:gamma=0.9:brightness=-0.06,unsharp=5:5:0.6",
@@ -100,8 +102,8 @@ SHOTS = [
     dict(t0=18.500, t1=T_BEN, file="IMG_9048.MOV", src=0.25, zoom=(1.12, 1.2), focus=(0.5, 0.5),
          grade="warm", trans="cut"),
     # --- benefits
-    dict(t0=T_BEN, t1=21.445, file="example.mp4", src=28.6, zoom=(1.36, 1.46), focus=(0.5, 0.68),
-         grade="warm", trans="punch"),
+    dict(t0=T_BEN, t1=21.445, file="example.mp4", src=28.6, zoom=(1.42, 1.50), focus=(0.5, 0.73),
+         grade="lift", trans="punch"),
     dict(t0=21.445, t1=22.908, file="IMG_9034.MOV", src=1.25,
          speed=[(0.0, 1.5), (0.3, 1.5), (0.5, 0.6), (2.0, 0.6)],
          zoom=(1.0, 1.08), focus=(0.5, 0.5), grade="warm", trans="punch"),
