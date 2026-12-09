@@ -226,6 +226,7 @@ BAD_PILLS = [("КОНДЕНСАТ", 7.60 + B), ("ЗЕҢ", 8.30 + B), ("АУЫР 
 CHECK_ITEMS = [("ТАЗА АУА", 2.82 + E), ("КОНДЕНСАТ АЗАЯДЫ", 4.36 + E),
                ("КӨГЕРУДЕН САҚТАЙДЫ", 6.60 + E), ("КОМФОРТТЫ КЛИМАТ", 8.98 + E)]
 CHECK_SIZE = 48
+PILLS_END = None   # problem pills disappear here (default: at the brand reveal)
 TAGLINE = ("ВЕНТИЛЯЦИЯ ЖҮЙЕСІН", "ЖОБАЛАП, ОРНАТЫП БЕРЕДІ")
 
 
@@ -635,7 +636,7 @@ def render_video(src_dir, out_path, logo_path=None):
             # problem pills
             for j, (p, tt) in enumerate(bad_pills):
                 dt = t - tt
-                if dt >= 0 and t < T_DROP:
+                if dt >= 0 and t < (PILLS_END or T_DROP):
                     a = min(1, dt / 0.08)
                     x = 70 - 120 * (1 - ease_out(dt / 0.22))
                     s = 0.8 + 0.2 * back_out(dt / 0.25)

@@ -18,3 +18,10 @@ python3 reel.py src sfx teplo_servis_reel.mp4 --logo logo.png
 ```bash
 python3 reel_case.py src sfx teplo_servis_case_reel.mp4 --logo logo.png
 ```
+
+## Третий ролик — спикер у дома
+
+`teplo_servis_house_reel.mp4` — 30.5 с: спикер на улице у нового дома (IMG_9053), преимущества и оффер (IMG_9054), WhatsApp.
+```bash
+python3 reel_house.py src sfx teplo_servis_house_reel.mp4 --logo logo.png
+```
