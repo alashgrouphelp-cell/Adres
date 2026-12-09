@@ -1,0 +1,13 @@
+# Тепло Сервис — рекламный Reels (вентиляция)
+
+`teplo_servis_reel.mp4` — 1080×1920, 30 fps, H.264 High (CRF 16) + AAC 256k, 33 с.
+
+Пересборка:
+```bash
+pip install numpy pillow opencv-python-headless
+./fetch_sources.sh src
+python3 sfx.py sfx
+python3 reel.py src sfx teplo_servis_reel.mp4 [--logo logo.png]
+```
+`--logo` подставляет настоящий логотип (PNG с прозрачностью) вместо нарисованного знака.
+Монтажный лист (кадры, скорости, зумы, переходы, субтитры, SFX) — списки `SHOTS`, `VOICE`, `SFX` и `chunk(...)` в `reel.py`.

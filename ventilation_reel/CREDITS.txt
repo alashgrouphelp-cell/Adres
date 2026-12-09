@@ -1,0 +1,5 @@
+Music: "Tech House vibes" by Alejandro Magaña (A. M.) — Mixkit Stock Music Free License
+  https://assets.mixkit.co/music/130/130.mp3 (commercial use allowed, https://mixkit.co/license/#musicFree)
+  Trimmed from 1.265 s so the track's louder section lands on the brand reveal (14.38 s).
+Sound effects (whoosh, pop, impact, click, riser): synthesised by sfx.py, no third-party material.
+Footage and voice: client's source files (Google Drive folder "Исходники видеомонтаж").
