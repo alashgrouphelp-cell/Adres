@@ -40,7 +40,9 @@ FONT_BLACK = "/usr/share/fonts/opentype/inter/InterDisplay-Black.otf"
 FONT_BOLD = "/usr/share/fonts/opentype/inter/InterDisplay-ExtraBold.otf"
 FONT_SYM = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 
-YELLOW = (255, 206, 28)
+YELLOW = (255, 140, 22)     # brand orange (from the Teplo Service logo), used as the accent
+CYAN = (20, 170, 235)
+NAVY = (16, 42, 82)
 RED = (255, 66, 66)
 WHITE = (255, 255, 255)
 GREEN = (37, 211, 102)
@@ -58,6 +60,7 @@ GRADE = {
     "warm": "eq=contrast=1.09:saturation=1.14:gamma=0.96,colorbalance=rs=0.02:rm=0.03:bm=-0.03:bh=-0.02",
     "problem": "eq=contrast=1.12:saturation=0.55:brightness=-0.05:gamma=0.92,colorbalance=bs=0.07:bm=0.04:rs=-0.03",
     "roof": "eq=contrast=1.12:saturation=1.18:gamma=0.94,colorbalance=rm=0.03:bh=-0.03,unsharp=5:5:0.8",
+    "drone": "eq=contrast=1.07:saturation=1.15:gamma=0.97,colorbalance=rm=0.02:bh=0.02",
     "lift": "eq=contrast=1.06:saturation=1.1:gamma=1.18:brightness=0.03,colorbalance=rm=0.03:bm=-0.02,unsharp=5:5:0.7",
     "cool": "eq=contrast=1.1:saturation=0.8:gamma=0.95,colorbalance=bs=0.05:bm=0.03,unsharp=5:5:0.7",
     "sunny": "eq=contrast=1.07:saturation=1.12:gamma=0.97,colorbalance=rm=0.02:bh=-0.02",
@@ -92,8 +95,8 @@ SHOTS = [
     dict(t0=12.916, t1=T_DROP, file="IMG_9035.MOV", src=0.15, speed=0.9, zoom=(1.0, 1.12), focus=(0.5, 0.6),
          grade="problem", trans="cut"),
     # --- brand reveal at the new house, then installation
-    dict(t0=T_DROP, t1=16.060, file="IMG_9053.MOV", src=T_DROP - 6.50, zoom=(1.0, 1.06), focus=(0.5, 0.55),
-         grade="sunny", trans="flash"),
+    dict(t0=T_DROP, t1=16.060, file="dji1.mp4", src=3.6, zoom=(1.12, 1.0), focus=(0.5, 0.5),
+         grade="drone", trans="flash"),
     dict(t0=16.060, t1=17.040, file="IMG_9053.MOV", src=16.06 - 6.50, zoom=(1.95, 2.0), focus=(0.5, 0.57),
          grade="sunny", trans="punch"),
     dict(t0=17.040, t1=18.500, file="IMG_9030.MOV", src=1.45,
@@ -113,8 +116,8 @@ SHOTS = [
          grade="warm", trans="punch"),
     dict(t0=24.860, t1=26.323, file="e0bf.mp4", src=1.0, zoom=(1.0, 1.1), focus=(0.4, 0.5),
          grade="roof", trans="punch"),
-    dict(t0=26.323, t1=T_OFFER, file="IMG_9053.MOV", src=0.2, zoom=(1.18, 1.0), focus=(0.5, 0.45),
-         grade="sunny", trans="cut"),
+    dict(t0=26.323, t1=T_OFFER, file="dji2.mp4", src=27.0, zoom=(1.0, 1.1), focus=(0.5, 0.5),
+         grade="drone", trans="cut"),
     # --- offer
     dict(t0=T_OFFER, t1=30.225, file="e0bf.mp4", src=47.2, zoom=(1.0, 1.1), focus=(0.5, 0.5),
          grade="roof", trans="flash"),
@@ -128,7 +131,7 @@ SHOTS = [
     dict(t0=33.740, t1=T_END, file="IMG_9050.MOV", src=4.56, zoom=(1.48, 1.55), focus=(0.46, 0.50),
          grade="natural", trans="punch"),
     # --- end card background
-    dict(t0=T_END, t1=DUR, file="e0bf.mp4", src=77.6, zoom=(1.05, 1.18), focus=(0.5, 0.5),
+    dict(t0=T_END, t1=DUR, file="dji3.mp4", src=8.6, zoom=(1.0, 1.1), focus=(0.5, 0.5),
          grade="endbg", trans="flash"),
 ]
 
@@ -391,8 +394,18 @@ def logo_lockup(scale=1.0, logo_path=None):
     """Brand mark: turbine-ventilator icon + ТЕПЛО / СЕРВИС wordmark."""
     if logo_path:
         img = Image.open(logo_path).convert("RGBA")
-        k = 300 * scale / img.height
-        return np.array(img.resize((int(img.width * k), int(img.height * k)), Image.LANCZOS))
+        img = img.crop(img.getbbox())
+        k = 640 * scale / img.width
+        img = img.resize((int(img.width * k), int(img.height * k)), Image.LANCZOS)
+        px, py, r = int(46 * scale), int(34 * scale), int(36 * scale)
+        w, h = img.width + 2 * px, img.height + 2 * py
+        out = Image.new("RGBA", (w + 60, h + 60), (0, 0, 0, 0))
+        sh = Image.new("RGBA", out.size, (0, 0, 0, 0))
+        ImageDraw.Draw(sh).rounded_rectangle((30, 40, 30 + w, 40 + h), r, fill=(0, 0, 0, 150))
+        out.alpha_composite(sh.filter(ImageFilter.GaussianBlur(14)))
+        ImageDraw.Draw(out).rounded_rectangle((30, 30, 30 + w, 30 + h), r, fill=(255, 255, 255, 255))
+        out.alpha_composite(img, (30 + px, 30 + py))
+        return np.array(out)
     s = 4  # supersample
     R = int(110 * scale) * s
     icon = Image.new("RGBA", (2 * R + 8 * s, 2 * R + 8 * s), (0, 0, 0, 0))
@@ -557,7 +570,7 @@ def render_video(src_dir, out_path, logo_path=None):
     lockup = logo_lockup(1.0, logo_path)
     bad_pills = [(pill(t, RED + (255,), icon="✕", icon_fill=WHITE, size=52), tt)
                  for t, tt in (("КОНДЕНСАТ", 7.60 + B), ("ЗЕҢ", 8.30 + B), ("АУЫР АУА", 8.90 + B))]
-    checks = [(pill(t, (18, 20, 24, 225), icon="✓", icon_fill=YELLOW, size=48), tt)
+    checks = [(pill(t, NAVY + (232,), icon="✓", icon_fill=CYAN, size=48), tt)
               for t, tt in (("ТАЗА АУА", 2.82 + E), ("КОНДЕНСАТ АЗАЯДЫ", 4.36 + E),
                             ("КӨГЕРУДЕН САҚТАЙДЫ", 6.60 + E), ("КОМФОРТТЫ КЛИМАТ", 8.98 + E))]
     wa_small = wa_button(780, 128, 50)
@@ -623,7 +636,7 @@ def render_video(src_dir, out_path, logo_path=None):
                 dt = t - T_DROP
                 lh, lw = lockup.shape[:2]
                 big_c = (540, 560)
-                badge_s = 0.42
+                badge_s = 0.34 if logo_path else 0.42
                 badge_c = (70 + lw * badge_s / 2, 245 + lh * badge_s / 2)
                 if dt < 1.45:
                     s = 1.0 + 0.5 * (1 - ease_out(dt / 0.22))
@@ -642,7 +655,7 @@ def render_video(src_dir, out_path, logo_path=None):
                     ph, pw = p.shape[:2]
                     x = 70 - 140 * (1 - ease_out(dt / 0.22)) - 200 * ease_io(out)
                     s = 0.8 + 0.2 * back_out(dt / 0.25)
-                    over_scaled(img, p, x + pw / 2, 370 + j * 108 + ph / 2, s, a)
+                    over_scaled(img, p, x + pw / 2, (395 if logo_path else 370) + j * 108 + ph / 2, s, a)
             # captions
             draw_captions(img, t)
             # WhatsApp CTA during the call
@@ -654,7 +667,7 @@ def render_video(src_dir, out_path, logo_path=None):
             if t >= T_END:
                 dt = t - T_END
                 over(img, end_grad, 0, 0, min(1, dt / 0.25))
-                over_scaled(img, lockup, 540, 560, 1.15 * (0.6 + 0.4 * back_out((dt - 0.25) / 0.35)),
+                over_scaled(img, lockup, 540, 545, (1.0 if logo_path else 1.15) * (0.6 + 0.4 * back_out((dt - 0.25) / 0.35)),
                             min(1, max(0, dt - 0.25) / 0.1))
                 for k_, (tg, y, d0) in enumerate(((tagline, 800, 0.75), (tagline2, 880, 0.9))):
                     e = ease_out((dt - d0) / 0.3)

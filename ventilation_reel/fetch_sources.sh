@@ -20,6 +20,10 @@ get 1_ZUTaG8go7UUgvqR7CQB3SaxgbtHQJfZ IMG_9047.MOV
 get 170Xor_DhF4aomIzzb2MkrKvpIUR2n-kh IMG_9048.MOV
 get 1oBaeWCdkhBy5yrtliU4IQ18JIz3ALbff IMG_9049.MOV
 get 10cYFPYcvRdAhqzI_gLaoHUk4c5aTDKXe IMG_9050.MOV
+get 1jShDWoySooruOJb0_PJ8bLQbM3yk__cJ logo_src.png
+get 1bTwSZXkr8XHgA7iygWiMgFbGPWnVKB-5 dji1.mp4
+get 14skO0EsT4lwUAIexzG2pPmrGNYHwlnjj dji2.mp4
+get 1wR2-cOaJUgCoGYd0tOXn3WK2uxpimD1I dji3.mp4
 # second folder (1yG-IzdZKjUoXqq7h2pJ52UPvFNToDX6x)
 get 1uKn2rthrwM-aZmVqVIJDlmo1PJbdbvEQ IMG_9053.MOV
 get 156fosKPVSParPtZlKQ2QV1oUXWB-qAsN IMG_9054.MOV
