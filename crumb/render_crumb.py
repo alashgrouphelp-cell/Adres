@@ -7,6 +7,9 @@ Structure
                over drone shots DJI_0647 / DJI_0648 with animated callouts
   C  IMG_9097  presenter, call to action + WhatsApp end card
 
+Phone clips IMG_9091-9093 are stabilized first (vidstab, two pass) into SRC_DIR/stab/*.mp4:
+  vidstabdetect=shakiness=6:accuracy=15 ; vidstabtransform=smoothing=10:optzoom=2:zoomspeed=0.15
+
 Usage: python3 render_crumb.py SRC_DIR MUSIC.mp3 OUT.mp4 [WHATSAPP_NUMBER]
 """
 import os
@@ -38,13 +41,19 @@ T_C = A_DUR + B_DUR
 TOTAL = T_C + C_DUR
 
 # drone b-roll inside B: (file, src_start, dur)
-BROLL = [
-    ("DJI_0647.MP4", 0.0, 3.0),
-    ("DJI_0647.MP4", 10.0, 4.8),
-    ("DJI_0648.MP4", 4.2, 5.45),
-    ("DJI_0648.MP4", 0.0, 4.2),
+BROLL = [  # (file, src_start, cut_at)  - hard cuts on the voice-over phrases
+    ("stab/IMG_9092.mp4", 0.10, 0.00),   # "Преимущества"      - crumb close-up
+    ("DJI_0647.MP4",      0.30, 1.46),   # теплоизоляция        - wide with trucks
+    ("stab/IMG_9091.mp4", 0.20, 2.96),   # негорючий материал   - bags, low angle
+    ("DJI_0648.MP4",      6.00, 4.32),   # небольшой вес        - pile from above
+    ("stab/IMG_9093.mp4", 0.30, 5.24),   # удобство укладки     - bags, pan
+    ("DJI_0647.MP4",     12.00, 6.64),   # доступная цена       - pile pass
+    ("DJI_0648.MP4",      0.00, 7.74),   # приглашаем ...       - wide with trucks
+    ("stab/IMG_9093.mp4", 1.80, 9.90),   # подрядчиков          - bags
+    ("DJI_0648.MP4",      7.60, 11.78),  # владельцев домов     - top-down
+    ("DJI_0647.MP4",      2.00, 13.22),  # прямые поставки      - trucks + bags
+    ("stab/IMG_9091.mp4", 1.15, 15.36),  # опт/розница/без посредников
 ]
-assert abs(sum(d for _, _, d in BROLL) - B_DUR) < 1e-6
 
 # word timings (seconds, global timeline) for captions
 A_WORDS = [("Предлагаем", 0.00), ("газоблочную", 1.28), ("крошку", 1.96), ("собственного", 2.44),
@@ -337,16 +346,14 @@ def main():
 
     # ---- B: drone b-roll with callouts
     tb = 0.0
-    for ci, (f, s, d) in enumerate(BROLL):
-        n = int(round(d * FPS))
-        z0 = [1.0, 1.12, 1.0, 1.15][ci]
-        z1 = [1.12, 1.0, 1.12, 1.0][ci]
-        for i, fr in enumerate(take(decode(f"{SRC}/{f}", s, d + 0.2), n)):
-            t = tb + i / FPS
-            img = zoom(fr, z0 + (z1 - z0) * i / max(n - 1, 1))
-            if i < 4:                           # flash on cuts
-                k = (4 - i) / 4 * 0.45
-                img = (img * (1 - k) + 255 * k).astype(np.uint8)
+    nb = int(round(B_DUR * FPS))
+    for ci, (f, s, cut) in enumerate(BROLL):
+        f0 = int(round(cut * FPS))
+        f1 = int(round(BROLL[ci + 1][2] * FPS)) if ci + 1 < len(BROLL) else nb
+        n = f1 - f0
+        for i, fr in enumerate(take(decode(f"{SRC}/{f}", s, n / FPS + 0.2), n)):
+            t = (f0 + i) / FPS
+            img = fr
             over(img, GRAD_LOW, 0, 0)
             over(img, H_TAG, (W - H_TAG.shape[1]) // 2, 120)
             if t < 7.74:
@@ -357,7 +364,6 @@ def main():
                 stack(img, t, H_DIR, S_DIR, 900, 13.22)
             sink.write(img.tobytes())
             fi += 1
-        tb += n / FPS
 
     # ---- C: presenter call to action + end card
     n = int(round(C_DUR * FPS))
