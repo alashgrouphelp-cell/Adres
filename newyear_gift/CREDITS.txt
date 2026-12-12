@@ -1,0 +1,6 @@
+Music: "Let's All Dance This Christmas" by Michael Ramir C. (Mixkit Stock Music Free License)
+- https://assets.mixkit.co/music/911/911.mp3, used from 20.04s (start of the full groove)
+SFX (whoosh, hit, sparkle, pop): synthesised in render.py
+Font: Inter / Inter Display (SIL Open Font License)
+Footage: IMG_8878.MOV, IMG_8879.MOV, IMG_8885.MOV from the client's Drive folder
+Face tracking: OpenCV haarcascade_frontalface_default.xml
