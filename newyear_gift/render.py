@@ -439,7 +439,7 @@ def build_audio(total):
     e = np.abs(voice)
     win = int(0.15 * SR)
     e = np.convolve(e, np.ones(win) / win, mode="same")
-    duck = np.where(e > 0.012, 0.30, 0.62).astype(np.float32)
+    duck = np.where(e > 0.012, 0.19, 0.40).astype(np.float32)
     duck = np.convolve(duck, np.ones(int(0.12 * SR)) / int(0.12 * SR), mode="same")
     mrms = np.sqrt(np.mean(music ** 2)) + 1e-9
     music = music * (0.16 / mrms) * duck
