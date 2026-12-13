@@ -1,0 +1,4 @@
+Music: Mixkit stock track #766 (Mixkit Stock Music Free License)
+- https://assets.mixkit.co/music/766/766.mp3, starts at 2.42s so the drop (9.02s) lands on the camera move at 6.6s
+All graphics are drawn procedurally by render_alash.py (no stock footage).
+Render: python3 alash/render_alash.py OUT.mp4 MUSIC.mp3
