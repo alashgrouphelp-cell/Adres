@@ -14,3 +14,9 @@ alash_target_reel_kz.mp4         Kazakh version, display font Montserrat Black (
 alash_target_reel_hook_stop.mp4  A/B variant with "СТОП сливать бюджет" hook
 alash_target_reel_stories.mp4    ~11 s Stories cut (hook -> logo/services -> result -> CTA)
 Build: python3 alash/target/build_variants.py alash/target OUT_DIR, then npx hyperframes render in each OUT_DIR/<variant>
+
+--- Voice-over (*_vo.mp4), built by alash/target/vo_build.py with Piper TTS (local, MIT) ---
+Russian voice: piper "ru_RU-dmitri-medium" (dataset CC0, https://github.com/OHF-Voice/voice-datasets)
+Kazakh voice: piper "kk_KZ-issai-high", speaker ISSAI_KazakhTTS2_M2 - ISSAI KazakhTTS, CC BY 4.0
+  (Institute of Smart Systems and AI, Nazarbayev University, https://github.com/IS2AI/Kazakh_TTS) - attribution required.
+Voices: https://huggingface.co/rhasspy/piper-voices
