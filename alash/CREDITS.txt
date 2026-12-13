@@ -8,3 +8,9 @@ Music: Mixkit track #766 (Mixkit Stock Music Free License), from 1.62s so the dr
 SFX (Mixkit Free License): #788 impact, #1143 deep impact, #1490/#1492 whoosh, #2354/#2357 pop, #679 glitch hit, #645 riser, #2870 ding.
 Fonts: Unbounded, Montserrat (SIL Open Font License, via @fontsource). GSAP 3.15 (standard GSAP license).
 Render: cd alash/target && npx hyperframes render -q delivery -o out.mp4
+
+--- Variants (built by alash/target/build_variants.py from alash/target/index.html) ---
+alash_target_reel_kz.mp4         Kazakh version, display font Montserrat Black (SIL OFL) since Unbounded lacks Kazakh letters
+alash_target_reel_hook_stop.mp4  A/B variant with "СТОП сливать бюджет" hook
+alash_target_reel_stories.mp4    ~11 s Stories cut (hook -> logo/services -> result -> CTA)
+Build: python3 alash/target/build_variants.py alash/target OUT_DIR, then npx hyperframes render in each OUT_DIR/<variant>
