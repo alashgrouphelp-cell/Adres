@@ -2,3 +2,9 @@ Music: Mixkit stock track #766 (Mixkit Stock Music Free License)
 - https://assets.mixkit.co/music/766/766.mp3, starts at 2.42s so the drop (9.02s) lands on the camera move at 6.6s
 All graphics are drawn procedurally by render_alash.py (no stock footage).
 Render: python3 alash/render_alash.py OUT.mp4 MUSIC.mp3
+
+--- alash_target_reel.mp4 (target ad, HyperFrames project in alash/target/) ---
+Music: Mixkit track #766 (Mixkit Stock Music Free License), from 1.62s so the drop (9.02s) lands at 7.40s.
+SFX (Mixkit Free License): #788 impact, #1143 deep impact, #1490/#1492 whoosh, #2354/#2357 pop, #679 glitch hit, #645 riser, #2870 ding.
+Fonts: Unbounded, Montserrat (SIL Open Font License, via @fontsource). GSAP 3.15 (standard GSAP license).
+Render: cd alash/target && npx hyperframes render -q delivery -o out.mp4
