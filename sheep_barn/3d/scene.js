@@ -558,12 +558,12 @@ export async function init(width, height, mode = "barn") {
   const sun = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(48), THREE.MathUtils.degToRad(-125));
 
   const dl = new THREE.DirectionalLight(0xfff1dc, 3.2);
-  const C0 = CX ? new THREE.Vector3(150, 0, -115) : new THREE.Vector3(58, 0, 7.5);
+  const C0 = CX ? new THREE.Vector3(117, 0, -159) : new THREE.Vector3(58, 0, 7.5);
   dl.position.copy(sun).multiplyScalar(CX ? 400 : 150).add(C0);
   dl.target.position.copy(C0);
   dl.castShadow = true;
   dl.shadow.mapSize.set(8192, 8192);
-  const sc = dl.shadow.camera; const E = CX ? 200 : 80;
+  const sc = dl.shadow.camera; const E = CX ? 215 : 80;
   sc.left = -E; sc.right = E; sc.top = E; sc.bottom = -E; sc.near = 1; sc.far = CX ? 900 : 400;
   dl.shadow.bias = -0.0004; dl.shadow.normalBias = 0.03;
   scene.add(dl, dl.target);
@@ -616,10 +616,14 @@ export function render(ctx, name) {
 
 // ============================================================ комплекс ОВК-6-ЭП
 // Генплан: X — на восток, Y — на север (м, от ЮЗ угла ограждения). three: x = X, z = -Y.
-const SITE = [300, 230];
-const BARN_X = [0, 1, 2, 3, 4, 5].map((i) => 95 + 35 * i), BARN_Y = 50;
-const ROADS = [[20, 0, 27, 37], [20, 30, 292, 37], [70, 30, 77, 187], [70, 180, 292, 187], [285, 30, 292, 187], [63, 66, 70, 102]];
-for (const x of BARN_X) { ROADS.push([x + 4.5, 37, x + 10.5, BARN_Y]); ROADS.push([x + 4.5, BARN_Y + L, x + 10.5, 180]); }
+// Компоновка по референсам: 2 ряда по 3 овчарни по обе стороны центральной асфальтированной дороги.
+const SITE = [235, 318];
+const BARN_X = [115, 150, 185], ROAD_C = [154, 162], BARN_S = [25, 142], BARN_N = [174, 291], PADDOCK = 8;
+const ROADS = [[0, 154, 222, 162], [95, 10, 102, 305], [215, 10, 222, 305], [95, 10, 222, 17], [95, 298, 222, 305],
+  [30, 142, 78, 154], [58, 164, 82, 170]];
+for (const x of BARN_X) {
+  ROADS.push([x + 3, 148, x + 12, 154], [x + 3, 162, x + 12, 168], [x + 4.5, 17, x + 10.5, 25], [x + 4.5, 291, x + 10.5, 298]);
+}
 
 function flush(group) {
   for (const [k, list] of Object.entries(buckets)) {
@@ -715,67 +719,126 @@ function place(scene, g, X, Y, alongY) {
   return g;
 }
 
+function silo(group, x, z) {
+  const g = new THREE.Group();
+  const add = (geo, y) => { const m = new THREE.Mesh(geo, M.galv); m.position.y = y; m.castShadow = m.receiveShadow = true; g.add(m); };
+  add(new THREE.CylinderGeometry(1.3, 1.3, 4.6, 28), 5.3);
+  add(new THREE.ConeGeometry(1.3, 1.2, 28), 8.2);
+  add(new THREE.CylinderGeometry(1.3, 0.25, 1.6, 28), 2.2);
+  for (const [dx, dz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.12, 3.0, 0.12), M.steel);
+    leg.position.set(dx * 0.95, 1.5, dz * 0.95); leg.castShadow = true; g.add(leg);
+  }
+  for (let y = 3.6; y < 7.6; y += 0.6) {             // кольцевые рёбра
+    const r = new THREE.Mesh(new THREE.TorusGeometry(1.31, 0.025, 4, 28).rotateX(Math.PI / 2), M.steel); r.position.y = y; g.add(r);
+  }
+  g.position.set(x, 0, z); group.add(g);
+}
+
 function buildComplex(scene) {
-  // --- овчарня (эталон) -> 6 копий
+  // стилистика по референсу: бежевые стены, красная отделка, светлые ворота
+  M.panel.color.set(0xe3d3ad); M.trim.color.set(0x8c2a1c); M.frame.color.set(0x6d2418);
+  M.gate.color.set(0xe6e8ea); M.gate.map = texPanel;
+  M.wall2.color.set(0xf1e4c4); M.roof2.color.set(0xb4553a);
+  M.asph = new THREE.MeshStandardMaterial({ map: texGravel, color: 0x5c5f63, roughness: 0.9 });
+  M.wood = new THREE.MeshStandardMaterial({ color: 0xc9a46c, roughness: 0.85 });
+  M.dirt = new THREE.MeshStandardMaterial({ map: texGravel, color: 0x9c8466, roughness: 1 });
+  M.white = new THREE.MeshStandardMaterial({ color: 0xf2f2f2, roughness: 0.6 });
+
+  // --- овчарня (эталон) + тамбур + 2 силоса у торца x = 0
   buildLongWall(0); buildLongWall(1); buildEndWall(false); buildEndWall(true); buildRoof(); buildFrame();
   box("conc", -1.2, L + 1.2, 0, 0.03, -1.2, B + 1.2);
   const barn = flush(new THREE.Group());
-  BARN_X.forEach((X, i) => place(scene, i ? barn.clone() : barn, X, BARN_Y, true));
+  gable({ Lb: 6, W: 4.6, eave: 3.4, ridge: 3.9, N: {}, S: {}, E0: { doors: [[0.4, 4.2, 3.1, "sect"]] } });
+  const vest = flush(new THREE.Group());
+  vest.rotation.y = Math.PI; vest.position.set(0.25, 0, 9.8);   // local x -> -x (наружу от торца)
+  barn.add(vest);
+  silo(barn, -2.6, 2.2); silo(barn, -2.6, 12.8);
+  for (const z of [2.2, 12.8]) {                                 // шнек силос -> тамбур
+    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 3.2, 10).rotateX(Math.PI / 2), M.galv);
+    p.position.set(-2.6, 3.4, z < 7.5 ? z + 1.6 : z - 1.6); p.castShadow = true; barn.add(p);
+  }
+  // южный ряд: торец x = 0 у Y = 142, здание уходит на юг; северный: торец у Y = 174, на север
+  BARN_X.forEach((X, i) => {
+    const gs = barn.clone(); gs.rotation.y = -Math.PI / 2; gs.position.set(X + 15, 0, -BARN_S[1]); scene.add(gs);
+    const gn = barn.clone(); gn.rotation.y = Math.PI / 2; gn.position.set(X, 0, -BARN_N[0]); scene.add(gn);
+  });
+  // выгулы вдоль восточных стен: деревянные жерди, оцинкованные калитки
+  for (const X of BARN_X) for (const [y0] of [[BARN_S[0]], [BARN_N[0]]]) {
+    const x1 = X + 16, x2 = X + 16 + PADDOCK, ya = y0 + 3, yb = y0 + 114;
+    box("dirt", x1, x2, 0, 0.04, -yb, -ya);
+    const post = (x, y) => box("wood", x - 0.07, x + 0.07, 0, 1.4, -y - 0.07, -y + 0.07);
+    for (let y = ya; y <= yb + 0.01; y += 2.5) post(x2, y);
+    for (let x = x1; x <= x2 + 0.01; x += 2.0) { post(x, ya); post(x, yb); }
+    for (const h of [0.45, 0.8, 1.15]) {
+      box("wood", x2 - 0.03, x2 + 0.03, h, h + 0.12, -yb, -ya);
+      for (const y of [ya, yb]) box("wood", x1, x2 - 3.2, h, h + 0.12, -y - 0.03, -y + 0.03);
+    }
+    for (const y of [ya, yb]) {                                  // калитка 3 м
+      box("galv", x2 - 3.1, x2 - 0.1, 1.15, 1.2, -y - 0.03, -y + 0.03);
+      box("galv", x2 - 3.1, x2 - 0.1, 0.2, 0.25, -y - 0.03, -y + 0.03);
+      for (let x = x2 - 3.1; x <= x2 - 0.05; x += 0.5) box("galv", x - 0.02, x + 0.02, 0.2, 1.2, -y - 0.03, -y + 0.03);
+    }
+  }
+  flush(scene);
 
-  // --- склад кормов 48 x 18 (local x вдоль Y генплана, local z = W -> ось Б, восток)
+  // --- склад кормов 48 x 18 вдоль центральной дороги, ворота на север
   const sw = [[1.5, 5.5, 4.6, 5.4, 2], [12.5, 16.5, 4.6, 5.4, 2]];
   gable({ Lb: 48, W: 18, eave: 6.0, ridge: 7.2, strip: [4.6, 5.4],
-    S: { doors: [[9, 13, 4.5, "sect"], [33, 37, 4.5, "sect"]] }, N: {},
+    N: { doors: [[9, 13, 4.5, "sect"], [33, 37, 4.5, "sect"]] }, S: {},
     E0: { wins: sw, doors: [[7, 11, 4.5, "sect"]] }, E1: { wins: sw, doors: [[7, 11, 4.5, "sect"]] } });
-  place(scene, flush(new THREE.Group()), 45, 60, true);
+  place(scene, flush(new THREE.Group()), 30, 142, false);
 
-  // --- бытовой корпус 24 x 12 (local x -> восток, local z = 0 -> север, z = 12 -> ось А, юг)
+  // --- бытовой корпус 24 x 12, фасад по оси А — на юг, к дороге
   const wS = [[1.5, 4.5, 1.1, 2.4, 2], [10.5, 13.5, 1.1, 2.4, 2], [16.5, 19.5, 1.1, 2.4, 2], [20.5, 23.0, 1.1, 2.4, 1]];
   const wN = [[1.0, 3.0, 1.5, 2.4, 1], [5.3, 6.7, 1.7, 2.4, 0], [8.3, 9.7, 1.7, 2.4, 0], [11.3, 12.7, 1.7, 2.4, 0],
     [14.5, 17.0, 1.5, 2.4, 1], [18.8, 20.2, 1.7, 2.4, 0], [21.8, 23.2, 1.7, 2.4, 0]];
   gable({ Lb: 24, W: 12, eave: 3.3, ridge: 4.9, wall: "wall2", roof: "roof2",
     S: { wins: wS, doors: [[7.0, 8.2, 2.2]] }, N: { wins: wN },
     E0: { wins: [[1.5, 3.5, 1.1, 2.4, 1], [8.5, 10.5, 1.1, 2.4, 1]] }, E1: { doors: [[5.4, 6.6, 2.2]] } });
-  box("trim", 6.6, 8.6, 2.45, 2.55, 12.1, 13.6);           // козырёк над входом
+  box("trim", 6.6, 8.6, 2.45, 2.55, 12.1, 13.6);
   for (const x of [6.7, 8.5]) box("steel", x - 0.04, x + 0.04, 0, 2.45, 13.5, 13.58);
-  box("conc", 6.4, 8.8, 0, 0.15, 12.1, 13.8);
-  place(scene, flush(new THREE.Group()), 38, 22, false);
+  box("conc", 6.4, 8.8, 0, 0.15, 12.1, 16);
+  place(scene, flush(new THREE.Group()), 30, 184, false);
 
-  // --- КПП 6 x 4 и шлагбаум
+  // --- КПП 6 x 4 у въезда, шлагбаум, дезбарьер
   gable({ Lb: 6, W: 4, eave: 2.8, ridge: 3.4, wall: "wall2", roof: "roof2",
     S: { doors: [[3.8, 4.8, 2.1]], wins: [[1.0, 2.8, 1.1, 2.2, 1]] }, E0: { wins: [[0.8, 3.2, 1.1, 2.2, 1]] }, N: { wins: [[2, 4, 1.4, 2.2, 1]] } });
-  place(scene, flush(new THREE.Group()), 31, 7, false);
-  box("steel", 27.3, 27.6, 0, 1.0, -4.8, -4.5);
-  box("door", 20.2, 27.45, 0.9, 0.98, -4.7, -4.6);
-  for (let x = 20.6; x < 27; x += 1.0) box("trim", x, x + 0.5, 0.899, 0.981, -4.705, -4.595);
-  // дезбарьер 7 x 9
-  box("conc", 19.6, 27.4, 0, 0.12, -19.4, -9.6);
-  box("galv", 19.6, 19.8, 0.12, 0.6, -19.4, -9.6); box("galv", 27.2, 27.4, 0.12, 0.6, -19.4, -9.6);
-  const dez = new THREE.Mesh(new THREE.PlaneGeometry(7, 9).rotateX(-Math.PI / 2),
+  place(scene, flush(new THREE.Group()), 5, 168, false);
+  box("steel", 11.6, 11.9, 0, 1.0, -163.5, -163.2);
+  box("white", 11.65, 11.85, 0.9, 0.98, -163.3, -154.4);
+  for (let y = 155; y < 163; y += 1.0) box("trim", 11.64, 11.86, 0.899, 0.981, -y - 0.5, -y);
+  box("conc", 13.6, 23.4, 0, 0.12, -162, -154);
+  box("galv", 13.6, 13.8, 0.12, 0.5, -162, -154); box("galv", 23.2, 23.4, 0.12, 0.5, -162, -154);
+  const dez = new THREE.Mesh(new THREE.PlaneGeometry(9.4, 7.8).rotateX(-Math.PI / 2),
     new THREE.MeshStandardMaterial({ color: 0x4e5f5a, roughness: 0.08, metalness: 0.2 }));
-  dez.position.set(23.5, 0.08, -14.5); dez.receiveShadow = true;
+  dez.position.set(18.5, 0.1, -158); dez.receiveShadow = true; scene.add(dez);
+  // разметка центральной дороги
+  for (let x = 26; x < 212; x += 6) box("white", x, x + 3, 0.07, 0.075, -158.08, -157.92);
+  // стоянка: несколько машин
+  const car = (x, y, c) => {
+    const m = new THREE.MeshStandardMaterial({ color: c, roughness: 0.35, metalness: 0.6 });
+    const b1 = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.75, 4.4), m); b1.position.set(x, 0.65, -y);
+    const b2 = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.6, 2.4), m); b2.position.set(x, 1.3, -y + 0.2);
+    for (const b of [b1, b2]) { b.castShadow = true; scene.add(b); }
+  };
+  car(61, 167, 0xf0f0f0); car(64, 167, 0x2c3440); car(70, 167, 0x8a8f96);
   flush(scene);
-  scene.add(dez);
 
-  // --- рулонные тюки сена у склада
-  const bale = new THREE.CylinderGeometry(0.75, 0.75, 1.2, 20).rotateZ(Math.PI / 2);
-  const bm = new THREE.InstancedMesh(bale, M.straw, 40);
+  // --- рулонные тюки сена у восточного торца склада
+  const bale = new THREE.CylinderGeometry(0.75, 0.75, 1.2, 20).rotateX(Math.PI / 2);
+  const bm = new THREE.InstancedMesh(bale, M.straw, 60);
   let n = 0;
-  for (let r = 0; r < 2; r++) for (let i = 0; i < 14; i++) {
-    bm.setMatrixAt(n++, new THREE.Matrix4().makeTranslation(48.5 + i * 1.25, 0.75 + r * 1.3, -(114 + r * 0.0)));
-  }
-  for (let i = 0; i < 12; i++) bm.setMatrixAt(n++, new THREE.Matrix4().makeTranslation(48.5 + i * 1.25, 0.75, -116));
+  for (let r = 0; r < 2; r++) for (let i = 0; i < 10; i++) bm.setMatrixAt(n++, new THREE.Matrix4().makeTranslation(81 + r * 0.0, 0.75 + r * 1.3, -(126 + i * 1.55)));
+  for (let i = 0; i < 10; i++) bm.setMatrixAt(n++, new THREE.Matrix4().makeTranslation(82.4, 0.75, -(126 + i * 1.55)));
   bm.count = n; bm.castShadow = bm.receiveShadow = true; scene.add(bm);
-  // тюки текстурой по uv цилиндра
   buildComplexSite(scene);
 }
 
 function buildComplexSite(scene) {
   const grass = new THREE.Mesh(new THREE.PlaneGeometry(8000, 8000), new THREE.MeshStandardMaterial({ map: texGrass, roughness: 1 }));
-  grass.rotation.x = -Math.PI / 2; grass.position.set(150, -0.1, -115);
+  grass.rotation.x = -Math.PI / 2; grass.position.set(117, -0.1, -159);
   worldUV(grass.geometry); grass.receiveShadow = true; scene.add(grass);
-  // участок внутри ограждения — чуть более ухоженный газон
-  const gm = new THREE.MeshStandardMaterial({ map: texGravel, roughness: 1 });
   const lawn = new THREE.MeshStandardMaterial({ map: texGrass, color: 0xd8e6b8, roughness: 1 });
   const geos = [], lawns = [];
   const pl = (x1, y1, x2, y2, y, arr) => {
@@ -784,18 +847,21 @@ function buildComplexSite(scene) {
   };
   pl(0, 0, SITE[0], SITE[1], 0.0, lawns);
   ROADS.forEach(([x1, y1, x2, y2], i) => pl(x1, y1, x2, y2, 0.06 + i * 0.002, geos));
-  pl(14, -40, 33, 0, 0.06, geos);                           // подъезд снаружи
-  const rm = new THREE.Mesh(mergeGeometries(geos), gm); rm.receiveShadow = true; scene.add(rm);
+  pl(-60, 154, 0, 162, 0.06, geos);                           // подъездная дорога
+  const rm = new THREE.Mesh(mergeGeometries(geos), M.asph); rm.receiveShadow = true; scene.add(rm);
   const lm = new THREE.Mesh(mergeGeometries(lawns), lawn); lm.receiveShadow = true; scene.add(lm);
+  // бордюры центральной дороги
+  for (const y of [ROAD_C[0], ROAD_C[1]]) box("conc", 0, 222, 0, 0.15, -y - 0.1, -y + 0.1);
+  flush(scene);
 
-  // ограждение: столбы + сетка
+  // ограждение: столбы + сетка, въезд с запада
   const link = canvasTex(64, 64, (g, w, h) => {
     g.clearRect(0, 0, w, h); g.strokeStyle = "rgba(160,168,176,1)"; g.lineWidth = 3;
     g.beginPath(); g.moveTo(0, 0); g.lineTo(w, h); g.moveTo(w, 0); g.lineTo(0, h); g.stroke();
   }, 0.12, 0.12);
-  link.colorSpace = THREE.SRGBColorSpace;
   const fm = new THREE.MeshStandardMaterial({ map: link, transparent: true, alphaTest: 0.3, side: THREE.DoubleSide, metalness: 0.6, roughness: 0.4 });
-  const segs = [[[0, 0], [20, 0]], [[27, 0], [SITE[0], 0]], [[SITE[0], 0], [SITE[0], SITE[1]]], [[SITE[0], SITE[1]], [0, SITE[1]]], [[0, SITE[1]], [0, 0]]];
+  const [W, H] = SITE;
+  const segs = [[[0, 154], [0, 0]], [[0, 0], [W, 0]], [[W, 0], [W, H]], [[W, H], [0, H]], [[0, H], [0, 162]]];
   const fg = [], posts = [];
   for (const [[ax, ay], [bx, by]] of segs) {
     const len = Math.hypot(bx - ax, by - ay);
@@ -810,17 +876,22 @@ function buildComplexSite(scene) {
   const pm = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.04, 0.04, 2.1, 8), M.galv, posts.length);
   posts.forEach(([x, y], i) => pm.setMatrixAt(i, new THREE.Matrix4().makeTranslation(x, 1.05, -y)));
   pm.castShadow = true; scene.add(pm);
-  // откатные ворота (открыты) у въезда
-  box("galv", 27, 33, 0, 0.06, -0.1, 0.0); flush(scene);
 
-  // деревья: ряд по периметру внутри ограждения + лесополоса снаружи
+  // деревья: ряд по периметру, аллея у въезда, лесополоса снаружи
   const r = rnd(71), trees = [];
   const line = (ax, ay, bx, by, step, off) => {
     const len = Math.hypot(bx - ax, by - ay);
     for (let d = step / 2; d < len; d += step) trees.push([ax + (bx - ax) * d / len + (r() - 0.5) * off, ay + (by - ay) * d / len + (r() - 0.5) * off]);
   };
-  line(30, 4, 296, 4, 9, 0.6); line(296, 4, 296, 226, 9, 0.6); line(296, 226, 4, 226, 9, 0.6); line(4, 226, 4, 12, 9, 0.6);
-  for (const k of [0, 1, 2]) { line(-25 - k * 6, -20, -25 - k * 6, 260, 6, 2.5); line(325 + k * 6, -20, 325 + k * 6, 260, 6, 2.5); line(-25, 255 + k * 6, 325, 255 + k * 6, 6, 2.5); }
+  line(4, 4, W - 4, 4, 9, 0.6); line(W - 4, 4, W - 4, H - 4, 9, 0.6); line(W - 4, H - 4, 4, H - 4, 9, 0.6);
+  line(4, H - 4, 4, 168, 9, 0.6); line(4, 148, 4, 8, 9, 0.6);
+  line(86, 151, 92, 151, 9, 0); line(86, 165, 92, 165, 9, 0);
+  for (const x of [26, 84, 90]) trees.push([x, 165]);
+  for (let x = 6; x < 92; x += 10) if (x < 28 || x > 80) trees.push([x, 151]);
+  for (const k of [0, 1, 2]) {
+    line(-25 - k * 6, -20, -25 - k * 6, 140, 6, 2.5); line(-25 - k * 6, 176, -25 - k * 6, 340, 6, 2.5);
+    line(260 + k * 6, -20, 260 + k * 6, 340, 6, 2.5); line(-25, 340 + k * 6, 260, 340 + k * 6, 6, 2.5);
+  }
   const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.15, 0.25, 3, 6), new THREE.MeshStandardMaterial({ color: 0x5a4632, roughness: 1 }), trees.length);
   const cols = [0x3f5a26, 0x4c6a2c, 0x5a7232];
   const crowns = cols.map((c) => new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 2), new THREE.MeshStandardMaterial({ color: c, roughness: 1 }), trees.length * 3));
@@ -840,11 +911,12 @@ function buildComplexSite(scene) {
 }
 
 export const VIEWS_COMPLEX = {
-  c_aerial_sw: { pos: [-110, 120, 95], look: [150, 0, -110], fov: 40 },
-  c_aerial_se: { pos: [420, 110, 70], look: [150, 0, -110], fov: 42 },
-  c_top: { pos: [150, 300, 140], look: [150, 0, -105], fov: 46 },
-  c_entrance: { pos: [23.5, 1.7, 22], look: [55, 3, -40], fov: 58 },
-  c_street: { pos: [80, 1.8, -33.5], look: [240, 3.5, -40], fov: 55 },
-  c_store: { pos: [84, 1.8, -58], look: [55, 3, -86], fov: 58 },
-  c_staff: { pos: [73, 1.7, -6.5], look: [47, 2.2, -16.5], fov: 58 },
+  c_aerial_sw: { pos: [-110, 125, 70], look: [125, 0, -165], fov: 42 },
+  c_aerial_axis: { pos: [-95, 85, -158], look: [140, 0, -158], fov: 48 },
+  c_top: { pos: [118, 390, 110], look: [118, 0, -150], fov: 45 },
+  c_entrance: { pos: [-28, 1.7, -156.5], look: [60, 3.0, -160], fov: 55 },
+  c_central: { pos: [106, 2.2, -158], look: [230, 3.0, -158], fov: 62 },
+  c_paddock: { pos: [146, 1.7, -40], look: [128, 2.0, -85], fov: 58 },
+  c_staff: { pos: [27, 1.7, -159.5], look: [44, 2.2, -178], fov: 55 },
+  c_store: { pos: [72, 1.8, -160.5], look: [50, 3.0, -136], fov: 60 },
 };

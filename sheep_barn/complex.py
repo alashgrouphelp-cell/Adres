@@ -16,25 +16,51 @@ dr.PROJECT = "Овцеводческий комплекс\n(6 овчарен, б
 
 # ------------------------------------------------------------------ генплан (м)
 # Начало координат — юго-западный угол ограждения; X — на восток, Y — на север.
-SITE = (300.0, 230.0)
+# Компоновка по референсам: два ряда по 3 овчарни по обе стороны центральной
+# асфальтированной дороги, торцы с тамбурами и силосами обращены к дороге.
+SITE = (235.0, 318.0)
 BARN_L, BARN_B = 117.0, 15.0
-BARN_X = [95.0 + 35.0 * i for i in range(6)]      # разрыв между овчарнями 20 м
-BARN_Y = 50.0
-STAFF = (38.0, 10.0, 24.0, 12.0)                     # x, y, длина (вдоль X), ширина
-STORE = (45.0, 60.0, 18.0, 48.0)                     # x, y, ширина (X), длина (Y)
-KPP = (31.0, 3.0, 6.0, 4.0)
-DEZ = (20.0, 10.0, 7.0, 9.0)                          # дезбарьер в проезде
-ROADS = [  # x1, y1, x2, y2
-    (20.0, 0.0, 27.0, 37.0),        # въезд
-    (20.0, 30.0, 292.0, 37.0),      # южная дорога
-    (70.0, 30.0, 77.0, 187.0),      # западная дорога
-    (70.0, 180.0, 292.0, 187.0),    # северная дорога
-    (285.0, 30.0, 292.0, 187.0),    # восточная дорога
-    (63.0, 66.0, 70.0, 102.0),      # площадка у склада
+BARN_X = [115.0, 150.0, 185.0]                       # разрыв между овчарнями 20 м
+ROAD_C = (154.0, 162.0)                              # центральная дорога, Y
+BARN_S_Y = (25.0, 142.0)                             # южный ряд, торец с тамбуром у Y = 142
+BARN_N_Y = (174.0, 291.0)                            # северный ряд, торец с тамбуром у Y = 174
+VEST = 6.0                                           # тамбур 6,0 x 4,6 м перед воротами
+SILO_R = 1.3                                         # силос корма Ø2,6 м, 2 шт. на овчарню
+PADDOCK = 8.0                                        # выгульная площадка вдоль восточной стены
+BARNS = [(x, BARN_S_Y[0], "S") for x in BARN_X] + [(x, BARN_N_Y[0], "N") for x in BARN_X]
+STAFF = (30.0, 172.0, 24.0, 12.0)                    # x, y, длина (вдоль X), ширина
+STORE = (30.0, 124.0, 48.0, 18.0)                    # x, y, длина (X), ширина (Y); ворота — на север
+KPP = (5.0, 164.0, 6.0, 4.0)
+DEZ = (14.0, ROAD_C[0], 9.0, 8.0)                    # дезбарьер на въезде
+PARK = (58.0, 164.0, 24.0, 6.0)                      # стоянка
+ASPHALT = [  # x1, y1, x2, y2
+    (0.0, ROAD_C[0], 222.0, ROAD_C[1]),   # центральная дорога (въезд с запада)
+    (95.0, 10.0, 102.0, 305.0),           # западная кольцевая
+    (215.0, 10.0, 222.0, 305.0),          # восточная кольцевая
+    (95.0, 10.0, 222.0, 17.0),            # южная
+    (95.0, 298.0, 222.0, 305.0),          # северная
+    (30.0, 142.0, 78.0, ROAD_C[0]),       # площадка у ворот склада
+    PARK[:2] + (PARK[0] + PARK[2], PARK[1] + PARK[3]),
 ]
-for x in BARN_X:                    # подъезды к воротам овчарен
-    ROADS.append((x + 4.5, 37.0, x + 10.5, BARN_Y))
-    ROADS.append((x + 4.5, BARN_Y + BARN_L, x + 10.5, 180.0))
+for x in BARN_X:                          # площадки у тамбуров и подъезды к дальним торцам
+    ASPHALT.append((x + 3.0, BARN_S_Y[1] + VEST, x + 12.0, ROAD_C[0]))
+    ASPHALT.append((x + 3.0, ROAD_C[1], x + 12.0, BARN_N_Y[0] - VEST))
+    ASPHALT.append((x + 4.5, 17.0, x + 10.5, BARN_S_Y[0]))
+    ASPHALT.append((x + 4.5, BARN_N_Y[1], x + 10.5, 298.0))
+ROADS = ASPHALT
+
+
+def silos(x, y0, side):
+    """Центры силосов у торца с тамбуром."""
+    yc = BARN_S_Y[1] + 2.6 if side == "S" else BARN_N_Y[0] - 2.6
+    return [(x + 2.2, yc), (x + 12.8, yc)]
+
+
+def vestibule(x, side):
+    if side == "S":
+        return (x + 5.2, BARN_S_Y[1], 4.6, VEST)
+    return (x + 5.2, BARN_N_Y[0] - VEST, 4.6, VEST)
+
 
 # бытовой корпус 24 x 12: оси 1–5 (шаг 6) x А–В (6 + 6), коридор 1,8 м
 SB_L, SB_B, SB_EAVE, SB_RIDGE = 24.0, 12.0, 3.3, 4.9
@@ -69,11 +95,17 @@ def site_q():
     staff = SB_L * SB_B
     store = ST_L * ST_B
     kpp = KPP[2] * KPP[3]
-    build = barns + staff + store + kpp
-    roads = sum((x2 - x1) * (y2 - y1) for x1, y1, x2, y2 in ROADS)
+    vest = 6 * 4.6 * VEST
+    build = barns + staff + store + kpp + vest
+    import numpy as np
+    g = np.zeros((int(SITE[1] * 2), int(SITE[0] * 2)), bool)   # объединение площадок, шаг 0,5 м
+    for x1, y1, x2, y2 in ROADS:
+        g[int(y1 * 2):int(y2 * 2), int(x1 * 2):int(x2 * 2)] = True
+    roads = g.sum() / 4.0
     area = SITE[0] * SITE[1]
-    return dict(barns=barns, staff=staff, store=store, kpp=kpp, build=build, roads=roads, area=area,
-                green=area - build - roads)
+    paddock = 6 * PADDOCK * (BARN_L - 6)
+    return dict(barns=barns, staff=staff, store=store, kpp=kpp, vest=vest, build=build, roads=roads, area=area,
+                paddock=paddock, green=area - build - roads - paddock)
 
 
 SQ = site_q()
@@ -99,16 +131,18 @@ def sheet_title(pdf, n, total):
     sh = Sheet(pdf, "Титульный лист", n, total)
     sh.text(217, 250, "ЭСКИЗНЫЙ ПРОЕКТ", 7, ha="center", bold=True)
     sh.text(217, 228, "ОВЦЕВОДЧЕСКИЙ КОМПЛЕКС", 9, ha="center", bold=True)
-    sh.text(217, 213, "6 овчарен по 117 × 15 м · бытовой корпус 24 × 12 м · склад кормов 48 × 18 м", 4, ha="center")
+    sh.text(217, 213, "6 овчарен 117 × 15 м в два ряда · бытовой корпус 24 × 12 м · склад кормов 48 × 18 м", 4, ha="center")
     sh.text(217, 203, f"Вместимость — до {6 * 1100:,} голов".replace(",", " ")
             + f" · площадь участка {SQ['area'] / 10000:.1f} га", 4, ha="center")
     sh.text(217, 185, "Раздел: Генеральный план, АР, КР (бытовой корпус и склад)", 4, ha="center")
-    sh.text(217, 170, dr.CODE, 6, ha="center", bold=True)
+    sh.text(217, 168, dr.CODE, 6, ha="center", bold=True)
     sh.text(217, 178, "Овчарни — по проекту ОВ-117/15-ЭП", 3.2, ha="center")
-    v = View(140, 70, 2500)
+    sh.text(217, 164, "", 1)
+    v = View(182.5, 72, 3500)
     sh.rect(*v(0, 0), SITE[0] * v.s, SITE[1] * v.s, lw=0.6, fc="#f4f6ef")
-    for x in BARN_X:
-        sh.rect(*v(x, BARN_Y), BARN_B * v.s, BARN_L * v.s, lw=0.4, fc="#8aa3c4")
+    sh.rect(*v(0, ROAD_C[0]), 222 * v.s, 8 * v.s, lw=0, fc="#888")
+    for x, y, _ in BARNS:
+        sh.rect(*v(x, y), BARN_B * v.s, BARN_L * v.s, lw=0.4, fc="#8aa3c4")
     sh.rect(*v(STAFF[0], STAFF[1]), STAFF[2] * v.s, STAFF[3] * v.s, lw=0.4, fc="#c9a46a")
     sh.rect(*v(STORE[0], STORE[1]), STORE[2] * v.s, STORE[3] * v.s, lw=0.4, fc="#c9a46a")
     sh.text(217, 66, dr.ORG, 3.5, ha="center")
@@ -117,90 +151,111 @@ def sheet_title(pdf, n, total):
 
 def sheet_genplan(pdf, n, total):
     sh = Sheet(pdf, "Генеральный план", n, total)
-    sh.view_title(150, 284, "Генеральный план", 1250)
-    v = View(32, 66, 1250)
+    sh.view_title(120, 284, "Генеральный план", 1500)
+    v = View(40, 30, 1500)
     s = v.s
-    # участок
-    sh.rect(*v(0, 0), SITE[0] * s, SITE[1] * s, lw=0, fc="#e6eed8")
-    # озеленение: ряды деревьев по периметру
-    for x in range(4, int(SITE[0]), 8):
-        for y in (3.5, SITE[1] - 3.5):
-            if not (18 < x < 30 and y < 10):
-                sh.ax.add_patch(Circle(v(x, y), 1.0, fc="#9bbb7a", ec="#6d8f50", lw=0.3, zorder=3))
-    for y in range(12, int(SITE[1]) - 4, 8):
-        for x in (3.5, SITE[0] - 3.5):
-            sh.ax.add_patch(Circle(v(x, y), 1.0, fc="#9bbb7a", ec="#6d8f50", lw=0.3, zorder=3))
-    # дороги
+    W, H = SITE
+    sh.rect(*v(0, 0), W * s, H * s, lw=0, fc="#e6eed8")
+    tree = dict(fc="#9bbb7a", ec="#6d8f50", lw=0.3, zorder=3)
+    for x in range(6, int(W) - 2, 8):
+        for y in (3.5, H - 3.5):
+            sh.ax.add_patch(Circle(v(x, y), 1.0, **tree))
+    for y in range(10, int(H) - 4, 8):
+        for x in (3.5, W - 3.5):
+            if not (ROAD_C[0] - 4 < y < ROAD_C[1] + 4 and x < 10):
+                sh.ax.add_patch(Circle(v(x, y), 1.0, **tree))
+    for x in range(8, 90, 10):                                    # аллея вдоль центральной дороги
+        for y in (ROAD_C[0] - 3, ROAD_C[1] + 3):
+            if not (STORE[0] - 1 < x < STORE[0] + STORE[2] + 1 and y < ROAD_C[0]) and not (PARK[0] - 1 < x < PARK[0] + PARK[2] + 1 and y > ROAD_C[1]) and not (KPP[0] - 2 < x < KPP[0] + KPP[2] + 2 and y > ROAD_C[1]):
+                sh.ax.add_patch(Circle(v(x, y), 0.9, **tree))
     for x1, y1, x2, y2 in ROADS:
-        sh.rect(*v(x1, y1), (x2 - x1) * s, (y2 - y1) * s, lw=0, fc="#cfcac0", z=2)
-    # ограждение
-    pts = [v(0, 0), v(20, 0)]
-    sh.line(pts, lw=1.0, ls=(0, (6, 1.5, 1, 1.5)))
-    sh.line([v(27, 0), v(SITE[0], 0), v(SITE[0], SITE[1]), v(0, SITE[1]), v(0, 0)], lw=1.0, ls=(0, (6, 1.5, 1, 1.5)))
-    sh.line([v(19.5, -0.5), v(27.5, -0.5)], lw=1.6, c="#235")
-    # здания
-    for i, x in enumerate(BARN_X):
-        sh.rect(*v(x, BARN_Y), BARN_B * s, BARN_L * s, lw=0.9, fc="#d7e2f0", z=4)
-        sh.line([v(x + 6, BARN_Y), v(x + 6, BARN_Y + BARN_L)], lw=0.3, z=5)
-        sh.line([v(x + 9, BARN_Y), v(x + 9, BARN_Y + BARN_L)], lw=0.3, z=5)
-        label_circle(sh, *v(x + 7.5, BARN_Y + BARN_L / 2), 1)
-        sh.text(*v(x + 7.5, BARN_Y + BARN_L / 2 - 12), f"№{i + 1}", 2.0, ha="center", z=6)
+        sh.rect(*v(x1, y1), (x2 - x1) * s, (y2 - y1) * s, lw=0, fc="#9a9a9a", z=2)
+    # ограждение с разрывом под въезд
+    ls = (0, (6, 1.5, 1, 1.5))
+    sh.line([v(0, ROAD_C[0] - 0.5), v(0, 0), v(W, 0), v(W, H), v(0, H), v(0, ROAD_C[1] + 0.5)], lw=1.0, ls=ls)
+    sh.line([v(-0.5, ROAD_C[0] - 0.5), v(-0.5, ROAD_C[1] + 0.5)], lw=1.6, c="#235")
+    # овчарни, тамбуры, силосы, выгулы
+    for i, (x, y, side) in enumerate(BARNS):
+        sh.rect(*v(x + BARN_B + 1, y + 3), PADDOCK * s, (BARN_L - 6) * s, lw=0.4, fc="#efe6c8", ec="#8a6a3a", z=3)
+        sh.rect(*v(x, y), BARN_B * s, BARN_L * s, lw=0.9, fc="#d7e2f0", z=4)
+        sh.line([v(x + 6, y), v(x + 6, y + BARN_L)], lw=0.3, z=5)
+        sh.line([v(x + 9, y), v(x + 9, y + BARN_L)], lw=0.3, z=5)
+        vx, vy, vw, vh = vestibule(x, side)
+        sh.rect(*v(vx, vy), vw * s, vh * s, lw=0.7, fc="#d7e2f0", z=4)
+        for cx, cy in silos(x, y, side):
+            sh.ax.add_patch(Circle(v(cx, cy), SILO_R * s, fc="#c8ccd2", ec="k", lw=0.5, zorder=5))
+        label_circle(sh, *v(x + 7.5, y + BARN_L / 2), 1, r=2.2)
+        sh.text(*v(x + 7.5, y + BARN_L / 2 - 11), f"№{i + 1}", 1.8, ha="center", z=6)
+        if i == 0:
+            label_circle(sh, *v(x + BARN_B + 1 + PADDOCK / 2, y + 30), 7, r=1.8)
     sh.rect(*v(STAFF[0], STAFF[1]), STAFF[2] * s, STAFF[3] * s, lw=0.9, fc="#f0dfc0", z=4)
-    label_circle(sh, *v(STAFF[0] + 12, STAFF[1] + 6), 2)
+    label_circle(sh, *v(STAFF[0] + 12, STAFF[1] + 6), 2, r=2.2)
     sh.rect(*v(STORE[0], STORE[1]), STORE[2] * s, STORE[3] * s, lw=0.9, fc="#f0dfc0", z=4)
-    label_circle(sh, *v(STORE[0] + 9, STORE[1] + 24), 3)
+    label_circle(sh, *v(STORE[0] + 24, STORE[1] + 9), 3, r=2.2)
     sh.rect(*v(KPP[0], KPP[1]), KPP[2] * s, KPP[3] * s, lw=0.8, fc="#f0dfc0", z=4)
-    label_circle(sh, *v(KPP[0] + 3, KPP[1] + 2) , 4, r=2.0)
-    sh.rect(*v(DEZ[0], DEZ[1]), DEZ[2] * s, DEZ[3] * s, lw=0.6, fc="#7f8a96", z=4)
-    label_circle(sh, v(DEZ[0], 0)[0] - 4, v(0, DEZ[1] + 4.5)[1], 5, r=2.0)
-    # стоянка персонала (вне ограждения не размещаем — внутри у КПП)
-    sh.rect(*v(40, 25), 20 * s, 4 * s, lw=0.3, fc="#cfcac0", z=2)
-    # оси, размеры
-    xs = [v(x, 0)[0] for x in [0] + sum(([x, x + BARN_B] for x in BARN_X), []) + [SITE[0]]]
-    top = v(0, SITE[1])[1]
-    sh.hchain([v(x, 0)[0] for x in (0, BARN_X[0])] + [v(x + BARN_B, 0)[0] for x in BARN_X] + [v(SITE[0], 0)[0]],
-              top + 5, ["95000", "15000"] + ["35000"] * 5 + ["15000"], ext_from=top, size=1.4)
-    sh.hchain([v(0, 0)[0], v(SITE[0], 0)[0]], top + 10, ["300000"], size=1.8)
-    sh.vchain([v(0, 0)[1], v(0, BARN_Y)[1], v(0, BARN_Y + BARN_L)[1], v(0, SITE[1])[1]], v(SITE[0], 0)[0] + 8,
-              ["50000", "117000", "63000"], ext_from=v(SITE[0], 0)[0], size=1.6)
-    sh.vchain([v(0, 0)[1], v(0, SITE[1])[1]], v(SITE[0], 0)[0] + 15, ["230000"], size=1.8)
-    sh.text(*v(BARN_X[0] + BARN_B + 10, BARN_Y + 60), "20000", 1.6, ha="center", rot=0)
-    sh.line([v(BARN_X[0] + BARN_B, BARN_Y + 58), v(BARN_X[1], BARN_Y + 58)], lw=0.3)
-    north_arrow(sh, 300, 262)
-    sh.text(*v(23.5, -4), "въезд", 1.8, ha="center", va="top")
+    label_circle(sh, *v(KPP[0] + 3, KPP[1] + 10), 4, r=1.8)
+    sh.rect(*v(DEZ[0], DEZ[1]), DEZ[2] * s, DEZ[3] * s, lw=0.6, fc="#5f6a76", z=4)
+    label_circle(sh, *v(DEZ[0] + 4.5, DEZ[1] - 7), 5, r=1.8)
+    cx, cy = silos(*BARNS[3])[0]
+    label_circle(sh, *v(cx - 5, cy + 5), 6, r=1.8)
+    label_circle(sh, *v(PARK[0] + 12, PARK[1] + 3), 8, r=1.8)
+    # размеры
+    top = v(0, H)[1]
+    xs = [0, BARN_X[0], BARN_X[0] + 15, BARN_X[1], BARN_X[1] + 15, BARN_X[2], BARN_X[2] + 15, W]
+    sh.hchain([v(x, 0)[0] for x in xs], top + 5, [f"{(b - a) * 1000:.0f}" for a, b in zip(xs, xs[1:])],
+              ext_from=top, size=1.3)
+    sh.hchain([v(0, 0)[0], v(W, 0)[0]], top + 10, [f"{W * 1000:.0f}"], size=1.7)
+    ys = [0, BARN_S_Y[0], BARN_S_Y[1], ROAD_C[0], ROAD_C[1], BARN_N_Y[0], BARN_N_Y[1], H]
+    rx = v(W, 0)[0]
+    sh.vchain([v(0, y)[1] for y in ys], rx + 7, [f"{(b - a) * 1000:.0f}" for a, b in zip(ys, ys[1:])],
+              ext_from=rx, size=1.3)
+    sh.vchain([v(0, 0)[1], v(0, H)[1]], rx + 14, [f"{H * 1000:.0f}"], size=1.7)
+    north_arrow(sh, 250, 250)
+    sh.text(*v(-3, ROAD_C[1] + 2), "въезд", 1.8, ha="right")
 
-    # экспликация
-    x0 = 330
-    sh.text(x0 - 10, 235, "Экспликация зданий", 2.8, bold=True)
+    x0 = 290
+    sh.text(x0, 262, "Экспликация зданий и сооружений", 2.8, bold=True)
     rows = [["№", "Наименование", "Кол."],
-            ["1", "Овчарня 117×15 м", "6"],
+            ["1", "Овчарня 117×15 м с тамбуром", "6"],
             ["2", "Бытовой корпус 24×12 м", "1"],
             ["3", "Склад кормов 48×18 м", "1"],
             ["4", "КПП 6×4 м", "1"],
-            ["5", "Дезбарьер 9×7 м", "1"]]
-    sh.table(x0 - 10, 230, [7, 46, 9], rows, h=5.4, size=1.8)
-    sh.text(x0 - 10, 190, "ТЭП участка", 2.8, bold=True)
+            ["5", "Дезбарьер 9×8 м", "1"],
+            ["6", "Силос корма Ø2,6 м, V≈20 м³", "12"],
+            ["7", "Выгульная площадка 8×111 м", "6"],
+            ["8", "Стоянка автотранспорта", "1"]]
+    sh.table(x0, 257, [7, 62, 10], rows, h=5.0, size=1.7)
+    sh.text(x0, 205, "ТЭП участка", 2.8, bold=True)
     rows = [["Показатель", "Ед.", "Кол."],
             ["Площадь участка", "га", f"{SQ['area'] / 1e4:.2f}"],
             ["Площадь застройки", "м²", f"{SQ['build']:.0f}"],
-            ["Дороги, площадки", "м²", f"{SQ['roads']:.0f}"],
+            ["Асфальтобетонные проезды, площадки", "м²", f"{SQ['roads']:.0f}"],
+            ["Выгульные площадки", "м²", f"{SQ['paddock']:.0f}"],
             ["Озеленение, прочее", "м²", f"{SQ['green']:.0f}"],
             ["Плотность застройки", "%", f"{SQ['build'] / SQ['area'] * 100:.0f}"],
             ["Вместимость", "гол.", "6 600"]]
-    sh.table(x0 - 10, 185, [32, 10, 20], rows, h=5.4, size=1.8)
-    sh.text(x0 - 10, 140, "Условные обозначения", 2.8, bold=True)
-    sh.line([(x0 - 10, 134), (x0, 134)], lw=1.0, ls=(0, (6, 1.5, 1, 1.5)))
-    sh.text(x0 + 2, 133, "ограждение h=2,0 м", 1.8)
-    sh.rect(x0 - 10, 126, 10, 4, lw=0, fc="#cfcac0")
-    sh.text(x0 + 2, 127, "дороги и площадки", 1.8)
-    sh.ax.add_patch(Circle((x0 - 5, 121), 1.0, fc="#9bbb7a", ec="#6d8f50", lw=0.3))
-    sh.text(x0 + 2, 120, "озеленение", 1.8)
-    sh.text(x0 - 10, 108, "Примечания:", 2.2, bold=True)
-    for i, t in enumerate(["Разрыв между овчарнями 20 м", "(противопожарный и вет.-сан.).",
-                           "Бытовой корпус — санпропускник:", "вход из чистой зоны, выход —",
-                           "в производственную зону.", "Навозохранилище, водоснабжение,",
-                           "сети — по отдельному заданию."]):
-        sh.text(x0 - 10, 103 - i * 4.2, t, 1.8)
+    sh.table(x0, 200, [55, 9, 15], rows, h=5.0, size=1.7)
+    sh.text(x0, 152, "Условные обозначения", 2.8, bold=True)
+    sh.line([(x0, 146), (x0 + 10, 146)], lw=1.0, ls=ls)
+    sh.text(x0 + 12, 145, "ограждение h = 2,0 м", 1.8)
+    sh.rect(x0, 138, 10, 4, lw=0, fc="#9a9a9a")
+    sh.text(x0 + 12, 139, "асфальтобетонное покрытие", 1.8)
+    sh.rect(x0, 131, 10, 4, lw=0.4, fc="#efe6c8", ec="#8a6a3a")
+    sh.text(x0 + 12, 132, "выгул, ограждение — деревянные жерди", 1.8)
+    sh.ax.add_patch(Circle((x0 + 5, 126), 1.0, fc="#c8ccd2", ec="k", lw=0.5))
+    sh.text(x0 + 12, 125, "силос корма", 1.8)
+    sh.ax.add_patch(Circle((x0 + 5, 120), 1.0, **tree))
+    sh.text(x0 + 12, 119, "озеленение", 1.8)
+    sh.text(x0, 110, "Примечания:", 2.2, bold=True)
+    for i, t in enumerate(["1. Два ряда по 3 овчарни по обе стороны центральной",
+                           "   дороги; разрыв между овчарнями 20 м.",
+                           "2. Торцы с тамбурами и силосами — к центральной",
+                           "   дороге (подвоз корма); дальние торцы — к кольцевой",
+                           "   дороге (вывоз навоза).",
+                           "3. Бытовой корпус — санпропускник у въезда.",
+                           "4. Навозохранилище, водоснабжение, сети —",
+                           "   по отдельному заданию."]):
+        sh.text(x0, 105 - i * 4.0, t, 1.7)
     sh.save()
 
 
@@ -438,6 +493,7 @@ def sheet_specs(pdf, n, total):
             ["Бытовой корпус 24×12 м", "1", f"{SB_L * SB_B:.0f}", f"{SB_L * SB_B:.0f}"],
             ["Склад кормов 48×18 м", "1", f"{ST_L * ST_B:.0f}", f"{ST_L * ST_B:.0f}"],
             ["КПП 6×4 м", "1", "24", "24"],
+            ["Тамбур овчарни 4,6×6,0 м", "6", "28", f"{SQ['vest']:.0f}"],
             ["Итого", "", "", f"{SQ['build']:.0f}"]]
     sh.table(25, 272, [90, 15, 35, 30], rows, h=7)
     sh.view_title(115, 215, "Ведомость основных материалов: корпус и склад (предварит.)")
@@ -464,12 +520,15 @@ def sheet_specs(pdf, n, total):
                               "   типовыми и уточняются заказчиком.",
                               "3. Не входят в состав: навозохранилище, водоснабжение",
                               "   (скважина, башня), электроснабжение (КТП),",
-                              "   канализация (септик), весовая, выгульные площадки.",
+                              "   канализация (септик), весовая.",
                               "4. Разрывы приняты по СП РК (ветеринарно-санитарные",
                               "   и противопожарные требования) — проверить при",
                               "   привязке к участку.",
                               "5. Ориентация овчарен — продольной осью С–Ю для",
-                              "   равномерной инсоляции."]):
+                              "   равномерной инсоляции.",
+                              "6. Силосы корма (12 шт.) и выгулы с ограждением",
+                              "   из деревянных жердей — по каталогу поставщика.",
+                              "7. Покрытие проездов — асфальтобетон по щебню."]):
         sh.text(240, 266 - i * 5.2, line, 2.0)
     sh.save()
 
