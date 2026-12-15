@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><style>html,body{margin:0;background:#000}</style>
+<script type="importmap">{"imports":{"three":"./three/build/three.module.js","three/addons/":"./three/examples/jsm/"}}</script>
+</head><body>
+<script type="module">
+import { init, render, VIEWS } from "./scene.js";
+const q = new URLSearchParams(location.search);
+const w = +(q.get("w") || 1920), h = +(q.get("h") || 1080);
+window.ctx = await init(w, h);
+window.renderView = (n) => render(window.ctx, n);
+window.VIEWS = Object.keys(VIEWS);
+window.ready = true;
+</script></body></html>
