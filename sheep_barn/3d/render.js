@@ -18,7 +18,7 @@ const srv = http.createServer((req, res) => {
   const page = await browser.newPage({ viewport: { width: 800, height: 450 } });
   page.on("console", (m) => console.log("[page]", m.text()));
   page.on("pageerror", (e) => console.log("[err]", e.message));
-  await page.goto(`http://localhost:${srv.address().port}/index.html?w=${W}&h=${H}`);
+  await page.goto(`http://localhost:${srv.address().port}/index.html?w=${W}&h=${H}&mode=${process.env.MODE || "barn"}`);
   await page.waitForFunction("window.ready === true", null, { timeout: 600000 });
   const views = process.argv.slice(3).length ? process.argv.slice(3) : await page.evaluate("window.VIEWS");
   for (const v of views) {

@@ -150,6 +150,10 @@ const M = {
   inner: new THREE.MeshStandardMaterial({ map: texPanel, color: 0xd8dce1, roughness: 0.6, metalness: 0.1 }),
   gutter: new THREE.MeshStandardMaterial({ color: 0xd6dadf, roughness: 0.4, metalness: 0.4 }),
   lamp: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff3d8, emissiveIntensity: 3 }),
+  poly: new THREE.MeshStandardMaterial({ color: 0xe4ebef, roughness: 0.35, metalness: 0.1, emissive: 0x8a959c, emissiveIntensity: 0.25 }),
+  sect: new THREE.MeshStandardMaterial({ map: texPanel, color: 0xc9d1da, roughness: 0.45, metalness: 0.3 }),
+  wall2: new THREE.MeshStandardMaterial({ map: texPanel, color: 0xead9b6, roughness: 0.55, metalness: 0.1 }),
+  roof2: new THREE.MeshStandardMaterial({ map: texRoof, color: 0x9fb4d4, roughness: 0.38, metalness: 0.5 }),
 };
 
 // ------------------------------------------------------------ geometry buckets
@@ -515,7 +519,8 @@ function buildSite(scene) {
 }
 
 // ------------------------------------------------------------ scene setup
-export async function init(width, height) {
+export async function init(width, height, mode = "barn") {
+  const CX = mode === "complex";
   const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
   renderer.setPixelRatio(1);
   renderer.setSize(width, height);
@@ -549,20 +554,23 @@ export async function init(width, height) {
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromEquirectangular(skyTex).texture;
   scene.environmentIntensity = 0.8;
-  scene.fog = new THREE.Fog(0xcfdeea, 250, 2200);
+  scene.fog = CX ? new THREE.Fog(0xc9d6c8, 500, 2600) : new THREE.Fog(0xcfdeea, 250, 2200);
   const sun = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(48), THREE.MathUtils.degToRad(-125));
 
   const dl = new THREE.DirectionalLight(0xfff1dc, 3.2);
-  dl.position.copy(sun).multiplyScalar(150).add(new THREE.Vector3(58, 0, 7.5));
-  dl.target.position.set(58, 0, 7.5);
+  const C0 = CX ? new THREE.Vector3(150, 0, -115) : new THREE.Vector3(58, 0, 7.5);
+  dl.position.copy(sun).multiplyScalar(CX ? 400 : 150).add(C0);
+  dl.target.position.copy(C0);
   dl.castShadow = true;
   dl.shadow.mapSize.set(8192, 8192);
-  const sc = dl.shadow.camera; sc.left = -80; sc.right = 80; sc.top = 80; sc.bottom = -80; sc.near = 1; sc.far = 400;
+  const sc = dl.shadow.camera; const E = CX ? 200 : 80;
+  sc.left = -E; sc.right = E; sc.top = E; sc.bottom = -E; sc.near = 1; sc.far = CX ? 900 : 400;
   dl.shadow.bias = -0.0004; dl.shadow.normalBias = 0.03;
   scene.add(dl, dl.target);
   const hemi = new THREE.HemisphereLight(0xcfe3ff, 0x6c6a4f, 0.6);
   scene.add(hemi);
 
+  if (CX) { buildComplex(scene); return { renderer, scene, dl, hemi, lamps: [], nSheep: 0 }; }
   buildLongWall(0); buildLongWall(1); buildEndWall(false); buildEndWall(true);
   buildRoof(); buildFrame(); buildInterior();
   for (const [k, list] of Object.entries(buckets)) {
@@ -594,10 +602,10 @@ export const VIEWS = {
 };
 
 export function render(ctx, name) {
-  const v = VIEWS[name];
+  const v = VIEWS[name] || VIEWS_COMPLEX[name];
   const { renderer, scene } = ctx;
   const size = renderer.getSize(new THREE.Vector2());
-  const cam = new THREE.PerspectiveCamera(v.fov, size.x / size.y, 0.1, 5000);
+  const cam = new THREE.PerspectiveCamera(v.fov, size.x / size.y, v.pos[1] > 40 ? 2 : 0.1, 5000);
   cam.position.set(...v.pos); cam.lookAt(...v.look);
   ctx.lamps.forEach((l) => (l.intensity = v.inside ? 45 : 0));
   ctx.hemi.intensity = v.inside ? 0.8 : 0.6;
@@ -605,3 +613,238 @@ export function render(ctx, name) {
   renderer.render(scene, cam);
   return renderer.domElement.toDataURL("image/png");
 }
+
+// ============================================================ комплекс ОВК-6-ЭП
+// Генплан: X — на восток, Y — на север (м, от ЮЗ угла ограждения). three: x = X, z = -Y.
+const SITE = [300, 230];
+const BARN_X = [0, 1, 2, 3, 4, 5].map((i) => 95 + 35 * i), BARN_Y = 50;
+const ROADS = [[20, 0, 27, 37], [20, 30, 292, 37], [70, 30, 77, 187], [70, 180, 292, 187], [285, 30, 292, 187], [63, 66, 70, 102]];
+for (const x of BARN_X) { ROADS.push([x + 4.5, 37, x + 10.5, BARN_Y]); ROADS.push([x + 4.5, BARN_Y + L, x + 10.5, 180]); }
+
+function flush(group) {
+  for (const [k, list] of Object.entries(buckets)) {
+    const mesh = new THREE.Mesh(mergeGeometries(list, false), M[k]);
+    mesh.castShadow = k !== "glass" && k !== "lamp"; mesh.receiveShadow = true;
+    if (["panel", "inner", "roof", "wall2", "roof2", "sect"].includes(k)) M[k].side = THREE.DoubleSide;
+    group.add(mesh);
+    delete buckets[k];
+  }
+  return group;
+}
+// контур стены в плоскости (u,y): низ y0, вырезы-ниши снизу [a,b,h], верх по точкам top (u убывает)
+function wallOutline(len, y0, notches, top) {
+  const o = [[0, y0]];
+  for (const [a, b, h] of [...notches].sort((p, q) => p[0] - q[0])) o.push([a, y0], [a, h], [b, h], [b, y0]);
+  o.push([len, y0], ...top);
+  return o;
+}
+function wallX(mat, outer, holes, z0, depth) {           // стена в плоскости (x,y), толщина по z
+  const sh = new THREE.Shape(outer.map(([u, y]) => new THREE.Vector2(u, y)));
+  for (const h of holes) sh.holes.push(new THREE.Path(h.map(([u, y]) => new THREE.Vector2(u, y))));
+  const g = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: false });
+  g.translate(0, 0, z0);
+  put(mat, g);
+}
+// door: [a, b, h, kind]  kind: "door" | "sect"
+function opening(axis, a, b, h, kind, f, sgn) {
+  const o = f - sgn * 0.06, [p1, p2] = [Math.min(f, o), Math.max(f, o)];
+  const [t1, t2] = [Math.min(f, f + sgn * 0.04), Math.max(f, f + sgn * 0.04)];
+  const B3 = axis === "x" ? (m, u1, u2, y1, y2, q1, q2) => box(m, u1, u2, y1, y2, q1, q2) : (m, u1, u2, y1, y2, q1, q2) => box(m, q1, q2, y1, y2, u1, u2);
+  B3(kind, a + 0.02, b - 0.02, 0, h, p1, p2);
+  if (kind === "sect") for (let y = 0.5; y < h; y += 0.5) B3("steel", a + 0.05, b - 0.05, y - 0.015, y + 0.015, ...[Math.min(f, f + sgn * 0.01), Math.max(f, f + sgn * 0.01)]);
+  else B3("steel", b - 0.22, b - 0.12, 1.0, 1.04, t1, t2);
+  B3("trim", a - 0.08, b + 0.08, h, h + 0.1, t1, t2);
+  B3("trim", a - 0.08, a, 0, h, t1, t2);
+  B3("trim", b, b + 0.08, 0, h, t1, t2);
+}
+// двускатное здание, конёк вдоль x. o: {Lb, W, eave, ridge, wall, roof, S:{wins,doors}, N:{..}, E0:{..}, E1:{..}, strip}
+function gable(o) {
+  const { Lb, W, eave, ridge } = o, P = 1.0, t = 0.2, ov = 0.45, k = (ridge - eave) / (W / 2);
+  const wall = o.wall || "panel", roofm = o.roof || "roof";
+  // длинные стены: S — z = W (нормаль +z), N — z = 0 (нормаль -z)
+  for (const [key, zf, sgn] of [["S", W + t / 2, 1], ["N", -t / 2, -1]]) {
+    const sd = o[key] || {}, wins = [...(sd.wins || [])], doors = sd.doors || [];
+    if (o.strip) for (let x = 0; x < Lb - 0.1; x += 6) {
+      const [a, b] = [x + 0.15, Math.min(x + 5.85, Lb - 0.15)];
+      if (!doors.some((d) => d[2] > o.strip[0] && d[0] < b && d[1] > a)) wins.push([a, b, o.strip[0], o.strip[1], 2]);
+    }
+    for (const [a, b] of complement(doors.map((d) => [d[0], d[1]]), 0, Lb)) box("blocks", a, b, 0, P, Math.min(zf, zf - sgn * t), Math.max(zf, zf - sgn * t));
+    const outer = wallOutline(Lb, P, doors.map((d) => [d[0], d[1], d[2]]), [[Lb, eave], [0, eave]]);
+    wallX(wall, outer, wins.map(([a, b, y1, y2]) => rectPath(a, y1, b, y2)), sgn > 0 ? zf - 0.12 : zf, 0.12);
+    for (const [a, b, y1, y2, m] of wins) windowX(a, b, y1, y2, zf, sgn, m ?? 1);
+    for (const [a, b, h, kind] of doors) opening("x", a, b, h, kind || "door", zf, sgn);
+    box("trim", 0, Lb, P, P + 0.05, Math.min(zf, zf + sgn * 0.03), Math.max(zf, zf + sgn * 0.03));
+    for (const x of [0, Lb]) box("trim", x - 0.12, x + 0.12, P, eave, Math.min(zf, zf + sgn * 0.06), Math.max(zf, zf + sgn * 0.06));
+  }
+  // торцы: E0 — x = 0 (нормаль -x), E1 — x = Lb
+  for (const [key, xf, sgn] of [["E0", -t / 2, -1], ["E1", Lb + t / 2, 1]]) {
+    const sd = o[key] || {}, wins = sd.wins || [], doors = sd.doors || [];
+    for (const [a, b] of complement(doors.map((d) => [d[0], d[1]]), -t / 2, W + t / 2)) box("blocks", Math.min(xf, xf - sgn * t), Math.max(xf, xf - sgn * t), 0, P, a, b);
+    const outer = wallOutline(W + t, P, doors.map((d) => [d[0] + t / 2, d[1] + t / 2, d[2]]), [[W + t, eave], [W / 2 + t / 2, ridge], [0, eave]]).map(([u, y]) => [u - t / 2, y]);
+    shapeWall(wall, outer, wins.map(([a, b, y1, y2]) => rectPath(a, y1, b, y2)), sgn > 0 ? xf - 0.12 : xf, 0.12);
+    for (const [a, b, y1, y2, m] of wins) windowZ(a, b, y1, y2, xf, sgn, m ?? 1);
+    for (const [a, b, h, kind] of doors) opening("z", a, b, h, kind || "door", xf, sgn);
+    const tx = sgn > 0 ? xf : xf - 0.08;
+    beam("trim", tx + 0.04, 0.08, -ov, eave - ov * k + 0.14, W / 2, ridge + 0.14, 0.22);
+    beam("trim", tx + 0.04, 0.08, W / 2, ridge + 0.14, W + ov, eave - ov * k + 0.14, 0.22);
+    box("trim", tx, tx + 0.08, P, P + 0.05, -t / 2, W + t / 2);
+  }
+  const x1 = -0.35, x2 = Lb + 0.35;
+  slab(roofm, x1, x2, -ov, eave - ov * k, W / 2 + 0.02, ridge, 0.06);
+  slab(roofm, x1, x2, W / 2 - 0.02, ridge, W + ov, eave - ov * k, 0.06);
+  box("trim", x1, x2, ridge, ridge + 0.1, W / 2 - 0.2, W / 2 + 0.2);
+  for (const z of [-ov, W + ov]) {
+    box("trim", x1, x2, eave - ov * k - 0.14, eave - ov * k + 0.08, z - 0.04, z + 0.04);
+    const g = new THREE.CylinderGeometry(0.08, 0.08, x2 - x1, 12, 1, false, 0, Math.PI);
+    g.rotateZ(Math.PI / 2); g.rotateX(z < 0 ? Math.PI / 2 : -Math.PI / 2);
+    g.translate(Lb / 2, eave - ov * k - 0.05, z + (z < 0 ? -0.1 : 0.1));
+    put("gutter", g);
+    for (const x of [0.35, Lb - 0.35]) {
+      const d = new THREE.CylinderGeometry(0.05, 0.05, eave - 0.3, 10);
+      d.translate(x, (eave - 0.3) / 2 + 0.25, z < 0 ? -0.3 : W + 0.3);
+      put("gutter", d);
+    }
+  }
+  box("conc", -1, Lb + 1, 0, 0.03, -1, W + 1);
+}
+// поставить группу: локальная ось x здания -> направление генплана
+function place(scene, g, X, Y, alongY) {
+  if (alongY) { g.rotation.y = Math.PI / 2; g.position.set(X, 0, -Y); }  // local x -> север, local z -> восток
+  else g.position.set(X, 0, -Y);                                          // local x -> восток, local z -> юг
+  scene.add(g);
+  return g;
+}
+
+function buildComplex(scene) {
+  // --- овчарня (эталон) -> 6 копий
+  buildLongWall(0); buildLongWall(1); buildEndWall(false); buildEndWall(true); buildRoof(); buildFrame();
+  box("conc", -1.2, L + 1.2, 0, 0.03, -1.2, B + 1.2);
+  const barn = flush(new THREE.Group());
+  BARN_X.forEach((X, i) => place(scene, i ? barn.clone() : barn, X, BARN_Y, true));
+
+  // --- склад кормов 48 x 18 (local x вдоль Y генплана, local z = W -> ось Б, восток)
+  const sw = [[1.5, 5.5, 4.6, 5.4, 2], [12.5, 16.5, 4.6, 5.4, 2]];
+  gable({ Lb: 48, W: 18, eave: 6.0, ridge: 7.2, strip: [4.6, 5.4],
+    S: { doors: [[9, 13, 4.5, "sect"], [33, 37, 4.5, "sect"]] }, N: {},
+    E0: { wins: sw, doors: [[7, 11, 4.5, "sect"]] }, E1: { wins: sw, doors: [[7, 11, 4.5, "sect"]] } });
+  place(scene, flush(new THREE.Group()), 45, 60, true);
+
+  // --- бытовой корпус 24 x 12 (local x -> восток, local z = 0 -> север, z = 12 -> ось А, юг)
+  const wS = [[1.5, 4.5, 1.1, 2.4, 2], [10.5, 13.5, 1.1, 2.4, 2], [16.5, 19.5, 1.1, 2.4, 2], [20.5, 23.0, 1.1, 2.4, 1]];
+  const wN = [[1.0, 3.0, 1.5, 2.4, 1], [5.3, 6.7, 1.7, 2.4, 0], [8.3, 9.7, 1.7, 2.4, 0], [11.3, 12.7, 1.7, 2.4, 0],
+    [14.5, 17.0, 1.5, 2.4, 1], [18.8, 20.2, 1.7, 2.4, 0], [21.8, 23.2, 1.7, 2.4, 0]];
+  gable({ Lb: 24, W: 12, eave: 3.3, ridge: 4.9, wall: "wall2", roof: "roof2",
+    S: { wins: wS, doors: [[7.0, 8.2, 2.2]] }, N: { wins: wN },
+    E0: { wins: [[1.5, 3.5, 1.1, 2.4, 1], [8.5, 10.5, 1.1, 2.4, 1]] }, E1: { doors: [[5.4, 6.6, 2.2]] } });
+  box("trim", 6.6, 8.6, 2.45, 2.55, 12.1, 13.6);           // козырёк над входом
+  for (const x of [6.7, 8.5]) box("steel", x - 0.04, x + 0.04, 0, 2.45, 13.5, 13.58);
+  box("conc", 6.4, 8.8, 0, 0.15, 12.1, 13.8);
+  place(scene, flush(new THREE.Group()), 38, 22, false);
+
+  // --- КПП 6 x 4 и шлагбаум
+  gable({ Lb: 6, W: 4, eave: 2.8, ridge: 3.4, wall: "wall2", roof: "roof2",
+    S: { doors: [[3.8, 4.8, 2.1]], wins: [[1.0, 2.8, 1.1, 2.2, 1]] }, E0: { wins: [[0.8, 3.2, 1.1, 2.2, 1]] }, N: { wins: [[2, 4, 1.4, 2.2, 1]] } });
+  place(scene, flush(new THREE.Group()), 31, 7, false);
+  box("steel", 27.3, 27.6, 0, 1.0, -4.8, -4.5);
+  box("door", 20.2, 27.45, 0.9, 0.98, -4.7, -4.6);
+  for (let x = 20.6; x < 27; x += 1.0) box("trim", x, x + 0.5, 0.899, 0.981, -4.705, -4.595);
+  // дезбарьер 7 x 9
+  box("conc", 19.6, 27.4, 0, 0.12, -19.4, -9.6);
+  box("galv", 19.6, 19.8, 0.12, 0.6, -19.4, -9.6); box("galv", 27.2, 27.4, 0.12, 0.6, -19.4, -9.6);
+  const dez = new THREE.Mesh(new THREE.PlaneGeometry(7, 9).rotateX(-Math.PI / 2),
+    new THREE.MeshStandardMaterial({ color: 0x4e5f5a, roughness: 0.08, metalness: 0.2 }));
+  dez.position.set(23.5, 0.08, -14.5); dez.receiveShadow = true;
+  flush(scene);
+  scene.add(dez);
+
+  // --- рулонные тюки сена у склада
+  const bale = new THREE.CylinderGeometry(0.75, 0.75, 1.2, 20).rotateZ(Math.PI / 2);
+  const bm = new THREE.InstancedMesh(bale, M.straw, 40);
+  let n = 0;
+  for (let r = 0; r < 2; r++) for (let i = 0; i < 14; i++) {
+    bm.setMatrixAt(n++, new THREE.Matrix4().makeTranslation(48.5 + i * 1.25, 0.75 + r * 1.3, -(114 + r * 0.0)));
+  }
+  for (let i = 0; i < 12; i++) bm.setMatrixAt(n++, new THREE.Matrix4().makeTranslation(48.5 + i * 1.25, 0.75, -116));
+  bm.count = n; bm.castShadow = bm.receiveShadow = true; scene.add(bm);
+  // тюки текстурой по uv цилиндра
+  buildComplexSite(scene);
+}
+
+function buildComplexSite(scene) {
+  const grass = new THREE.Mesh(new THREE.PlaneGeometry(8000, 8000), new THREE.MeshStandardMaterial({ map: texGrass, roughness: 1 }));
+  grass.rotation.x = -Math.PI / 2; grass.position.set(150, -0.1, -115);
+  worldUV(grass.geometry); grass.receiveShadow = true; scene.add(grass);
+  // участок внутри ограждения — чуть более ухоженный газон
+  const gm = new THREE.MeshStandardMaterial({ map: texGravel, roughness: 1 });
+  const lawn = new THREE.MeshStandardMaterial({ map: texGrass, color: 0xd8e6b8, roughness: 1 });
+  const geos = [], lawns = [];
+  const pl = (x1, y1, x2, y2, y, arr) => {
+    const g = new THREE.PlaneGeometry(x2 - x1, y2 - y1); g.rotateX(-Math.PI / 2); g.translate((x1 + x2) / 2, y, -(y1 + y2) / 2);
+    worldUV(g); arr.push(g);
+  };
+  pl(0, 0, SITE[0], SITE[1], 0.0, lawns);
+  ROADS.forEach(([x1, y1, x2, y2], i) => pl(x1, y1, x2, y2, 0.06 + i * 0.002, geos));
+  pl(14, -40, 33, 0, 0.06, geos);                           // подъезд снаружи
+  const rm = new THREE.Mesh(mergeGeometries(geos), gm); rm.receiveShadow = true; scene.add(rm);
+  const lm = new THREE.Mesh(mergeGeometries(lawns), lawn); lm.receiveShadow = true; scene.add(lm);
+
+  // ограждение: столбы + сетка
+  const link = canvasTex(64, 64, (g, w, h) => {
+    g.clearRect(0, 0, w, h); g.strokeStyle = "rgba(160,168,176,1)"; g.lineWidth = 3;
+    g.beginPath(); g.moveTo(0, 0); g.lineTo(w, h); g.moveTo(w, 0); g.lineTo(0, h); g.stroke();
+  }, 0.12, 0.12);
+  link.colorSpace = THREE.SRGBColorSpace;
+  const fm = new THREE.MeshStandardMaterial({ map: link, transparent: true, alphaTest: 0.3, side: THREE.DoubleSide, metalness: 0.6, roughness: 0.4 });
+  const segs = [[[0, 0], [20, 0]], [[27, 0], [SITE[0], 0]], [[SITE[0], 0], [SITE[0], SITE[1]]], [[SITE[0], SITE[1]], [0, SITE[1]]], [[0, SITE[1]], [0, 0]]];
+  const fg = [], posts = [];
+  for (const [[ax, ay], [bx, by]] of segs) {
+    const len = Math.hypot(bx - ax, by - ay);
+    const g = new THREE.PlaneGeometry(len, 1.9);
+    g.rotateY(-Math.atan2(-(by - ay), bx - ax));
+    g.translate((ax + bx) / 2, 1.0, -(ay + by) / 2);
+    const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * len, uv.getY(i) * 1.9);
+    fg.push(g);
+    for (let d = 0; d <= len + 0.01; d += 3) posts.push([ax + (bx - ax) * d / len, ay + (by - ay) * d / len]);
+  }
+  scene.add(new THREE.Mesh(mergeGeometries(fg), fm));
+  const pm = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.04, 0.04, 2.1, 8), M.galv, posts.length);
+  posts.forEach(([x, y], i) => pm.setMatrixAt(i, new THREE.Matrix4().makeTranslation(x, 1.05, -y)));
+  pm.castShadow = true; scene.add(pm);
+  // откатные ворота (открыты) у въезда
+  box("galv", 27, 33, 0, 0.06, -0.1, 0.0); flush(scene);
+
+  // деревья: ряд по периметру внутри ограждения + лесополоса снаружи
+  const r = rnd(71), trees = [];
+  const line = (ax, ay, bx, by, step, off) => {
+    const len = Math.hypot(bx - ax, by - ay);
+    for (let d = step / 2; d < len; d += step) trees.push([ax + (bx - ax) * d / len + (r() - 0.5) * off, ay + (by - ay) * d / len + (r() - 0.5) * off]);
+  };
+  line(30, 4, 296, 4, 9, 0.6); line(296, 4, 296, 226, 9, 0.6); line(296, 226, 4, 226, 9, 0.6); line(4, 226, 4, 12, 9, 0.6);
+  for (const k of [0, 1, 2]) { line(-25 - k * 6, -20, -25 - k * 6, 260, 6, 2.5); line(325 + k * 6, -20, 325 + k * 6, 260, 6, 2.5); line(-25, 255 + k * 6, 325, 255 + k * 6, 6, 2.5); }
+  const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.15, 0.25, 3, 6), new THREE.MeshStandardMaterial({ color: 0x5a4632, roughness: 1 }), trees.length);
+  const cols = [0x3f5a26, 0x4c6a2c, 0x5a7232];
+  const crowns = cols.map((c) => new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 2), new THREE.MeshStandardMaterial({ color: c, roughness: 1 }), trees.length * 3));
+  const cnt = [0, 0, 0], m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sv = new THREE.Vector3();
+  trees.forEach(([x, y], i) => {
+    const h = 4 + r() * 4, w = 2 + r() * 1.5, ci = (r() * 3) | 0;
+    trunk.setMatrixAt(i, m4.makeTranslation(x, 1.5, -y));
+    for (let j = 0; j < 3; j++) {
+      const sx = w * (0.6 + r() * 0.3);
+      sv.set(sx, h * (0.5 + r() * 0.2), sx);
+      m4.compose(new THREE.Vector3(x + (r() - 0.5) * w * 0.8, 2.5 + h * (0.5 + j * 0.25), -y + (r() - 0.5) * w * 0.8), q, sv);
+      crowns[ci].setMatrixAt(cnt[ci]++, m4);
+    }
+  });
+  for (const [i, c] of crowns.entries()) { c.count = cnt[i]; c.castShadow = true; scene.add(c); }
+  trunk.castShadow = true; scene.add(trunk);
+}
+
+export const VIEWS_COMPLEX = {
+  c_aerial_sw: { pos: [-110, 120, 95], look: [150, 0, -110], fov: 40 },
+  c_aerial_se: { pos: [420, 110, 70], look: [150, 0, -110], fov: 42 },
+  c_top: { pos: [150, 300, 140], look: [150, 0, -105], fov: 46 },
+  c_entrance: { pos: [23.5, 1.7, 22], look: [55, 3, -40], fov: 58 },
+  c_street: { pos: [80, 1.8, -33.5], look: [240, 3.5, -40], fov: 55 },
+  c_store: { pos: [84, 1.8, -58], look: [55, 3, -86], fov: 58 },
+  c_staff: { pos: [73, 1.7, -6.5], look: [47, 2.2, -16.5], fov: 58 },
+};

@@ -3,11 +3,12 @@
 <script type="importmap">{"imports":{"three":"./three/build/three.module.js","three/addons/":"./three/examples/jsm/"}}</script>
 </head><body>
 <script type="module">
-import { init, render, VIEWS } from "./scene.js";
+import { init, render, VIEWS, VIEWS_COMPLEX } from "./scene.js";
 const q = new URLSearchParams(location.search);
 const w = +(q.get("w") || 1920), h = +(q.get("h") || 1080);
-window.ctx = await init(w, h);
+const mode = q.get("mode") || "barn";
+window.ctx = await init(w, h, mode);
 window.renderView = (n) => render(window.ctx, n);
-window.VIEWS = Object.keys(VIEWS);
+window.VIEWS = Object.keys(mode === "complex" ? VIEWS_COMPLEX : VIEWS);
 window.ready = true;
 </script></body></html>
